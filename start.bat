@@ -1,16 +1,14 @@
 @echo off
-title Weelink AI Desktop - 多模型AI助手
-cd /d "D:\WeelinkAI"
+title SermesAI Desktop - 多模型AI助手
+cd /d "%~dp0"
 
-set WEELINK_API_KEY=sk-KUCiQXHzvrpMMBJFArIRIH8Ird6rFDwEL6Y8PQ3PFLQMEgNN
 set WEELINK_MODEL=gpt-5.6-sol
 set WEELINK_BASE_URL=https://api.weelinking.com/v1
-set WEELINK_IMAGE_API_KEY=sk-nWnmdLrDdU2YCUdy5MLgIs1tc40THT6V0mZ16N4m2JumFyWA
 set WEELINK_IMAGE_MODEL=gpt-image-2
 
 echo.
 echo   ===========================================
-echo     Weelink AI Desktop
+echo     SermesAI Desktop
 echo     多模型 AI 个人桌面助手
 echo     支持 GPT-5.6-Sol / Claude Opus 4.8
 echo     DeepSeek V4 Pro / Qwen 3.7 Plus
@@ -25,5 +23,5 @@ echo   http://127.0.0.1:7879
 echo.
 echo   按 Ctrl+C 停止服务
 echo.
-"C:\Users\18704\AppData\Local\DClaude\python\python" "D:\WeelinkAI\app.py"
+python "%~dp0app.py"
 pause
