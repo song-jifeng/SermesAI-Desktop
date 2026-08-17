@@ -814,7 +814,13 @@
         <select id="imageSize">
           <option value="1024x1024">1024×1024</option>
           <option value="1024x1792">1024×1792 (竖图)</option>
-          <option value="1792x1024">1792×1024 (横图)</option>
+          <option value="1792x1024" selected>1792×1024 (横图) ⭐</option>
+        </select>
+        <select id="imageQuality" style="padding:6px 10px;background:var(--bg-input);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text-primary);font-size:12px;outline:none;">
+          <option value="low">低质量 (快)</option>
+          <option value="medium">中等质量</option>
+          <option value="high" selected>高质量 ⭐</option>
+          <option value="auto">自动</option>
         </select>
         <span style="color:var(--text-muted);font-size:12px;align-self:center;">模型: gpt-image-2</span>
         <button class="image-history-btn" onclick="toggleImageHistory()" style="margin-left:auto;" title="查看生图历史">📚 生图历史</button>
@@ -1862,6 +1868,7 @@
     btn.disabled = true;
     btn.textContent = '⏳ 生成中...';
     const size = document.getElementById('imageSize').value;
+    const quality = document.getElementById('imageQuality').value;
 
     try {
       let data;
@@ -1872,6 +1879,7 @@
         const formData = new FormData();
         formData.append('prompt', prompt);
         formData.append('size', size);
+        formData.append('quality', quality);
         formData.append('model', 'gpt-image-2');
         formData.append('n', '1');
         formData.append('image', imageFile);
@@ -1879,7 +1887,7 @@
         data = await resp.json();
       } else {
         // 文生图: JSON
-        const resp = await apiPost('/api/generate-image', { prompt, model: 'gpt-image-2', size, n: 1 });
+        const resp = await apiPost('/api/generate-image', { prompt, model: 'gpt-image-2', size, quality, n: 1 });
         data = await resp.json();
       }
 

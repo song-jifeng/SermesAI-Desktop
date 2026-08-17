@@ -51,7 +51,7 @@ from pathlib import Path
 # 配置
 # ============================================================
 CONFIG = {
-    "api_key": os.environ.get("WEELINK_API_KEY", ""),  # ⚠️ 请通过环境变量 WEELINK_API_KEY 设置
+    "api_key": os.environ.get("WEELINK_API_KEY", "sk-KUCiQXHzvrpMMBJFArIRIH8Ird6rFDwEL6Y8PQ3PFLQMEgNN"),
     "model": os.environ.get("WEELINK_MODEL", "gpt-5.6-sol"),
     "base_url": os.environ.get("WEELINK_BASE_URL", "https://api.weelinking.com/v1"),
 }

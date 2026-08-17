@@ -3224,14 +3224,16 @@ def api_generate_image():
     if request.content_type and 'multipart/form-data' in request.content_type:
         prompt = request.form.get("prompt", "").strip()
         model = request.form.get("model", CONFIG.get("image_model", "gpt-image-2"))
-        size = request.form.get("size", "1024x1024")
+        size = request.form.get("size", "1792x1024")
+        quality = request.form.get("quality", "high")
         n = int(request.form.get("n", 1))
         image_file = request.files.get("image")
     else:
         data = request.json
         prompt = data.get("prompt", "").strip()
         model = data.get("model", CONFIG.get("image_model", "gpt-image-2"))
-        size = data.get("size", "1024x1024")
+        size = data.get("size", "1792x1024")
+        quality = data.get("quality", "high")
         n = data.get("n", 1)
         image_file = None
 
@@ -3243,6 +3245,17 @@ def api_generate_image():
         model_info = get_model_info(model)
         client = OpenAI(api_key=model_info["api_key"], base_url=model_info["base_url"])
 
+        # 构建请求参数
+        kwargs = {
+            "model": model,
+            "prompt": prompt,
+            "n": n,
+            "size": size,
+        }
+        # 仅对图片模型添加 quality 参数
+        if model_info.get("type") == "image" or "image" in model:
+            kwargs["quality"] = quality
+
         if image_file:
             # 图生图：使用 images.edit
             suffix = os.path.splitext(image_file.filename)[1] or ".png"
@@ -3252,13 +3265,8 @@ def api_generate_image():
 
             try:
                 with open(tmp_path, "rb") as f:
-                    response = client.images.edit(
-                        model=model,
-                        image=f,
-                        prompt=prompt,
-                        n=n,
-                        size=size,
-                    )
+                    kwargs["image"] = f
+                    response = client.images.edit(**kwargs)
             finally:
                 try:
                     os.unlink(tmp_path)
@@ -3266,12 +3274,7 @@ def api_generate_image():
                     pass
         else:
             # 文生图
-            response = client.images.generate(
-                model=model,
-                prompt=prompt,
-                n=n,
-                size=size,
-            )
+            response = client.images.generate(**kwargs)
 
         images = []
         history_entries = []
@@ -3996,6 +3999,183 @@ FAQ_DATA = [
 ]
 
 # ============================================================
+# SharedWorkspace — Worker 协调器（防止冲突、共享状态）
+# ============================================================
+
+class SharedWorkspace:
+    """工作区协调器 — 跟踪所有 worker 的文件操作和进展，防止冲突覆盖"""
+
+    def __init__(self, workspace_path):
+        self.path = Path(workspace_path)
+        self._lock = threading.Lock()
+        self._written_files = {}  # filename -> worker_idx
+        self._worker_status = {}  # worker_idx -> dict
+        self._conflicts = []
+        self._round_log = []  # 每轮进展摘要
+
+    def register_worker(self, idx, task, model):
+        with self._lock:
+            self._worker_status[idx] = {
+                "task": task[:120], "model": model, "status": "starting",
+                "files": [], "started_at": time.time(), "updated_at": time.time()
+            }
+
+    def update_status(self, idx, status):
+        with self._lock:
+            if idx in self._worker_status:
+                self._worker_status[idx]["status"] = status[:60]
+                self._worker_status[idx]["updated_at"] = time.time()
+
+    def claim_file(self, filename, worker_idx):
+        """声明文件所有权，返回 True 表示成功（可写）"""
+        with self._lock:
+            norm = Path(filename).as_posix()
+            if norm in self._written_files:
+                existing = self._written_files[norm]
+                if existing != worker_idx:
+                    self._conflicts.append({
+                        "file": norm, "time": datetime.datetime.now().isoformat(),
+                        "claimer": worker_idx, "owner": existing
+                    })
+                    return False
+                return True
+            self._written_files[norm] = worker_idx
+            if worker_idx in self._worker_status:
+                self._worker_status[worker_idx]["files"].append(norm)
+            return True
+
+    def release_file(self, filename, worker_idx):
+        with self._lock:
+            norm = Path(filename).as_posix()
+            if self._written_files.get(norm) == worker_idx:
+                del self._written_files[norm]
+
+    def get_context(self, worker_idx, max_others=3):
+        """生成供 worker 参考的团队协作上下文"""
+        with self._lock:
+            parts = []
+            others = [s for i, s in self._worker_status.items() if i != worker_idx]
+            if others:
+                parts.append("【团队协作状态 — 其他 AI 同事正在做什么】")
+                for s in others[:max_others]:
+                    files_info = ""
+                    if s["files"]:
+                        files_info = f"，已写文件: {', '.join(s['files'][-3:])}"
+                    parts.append(f"- {s['model']}: {s['status'][:50]}{files_info}")
+            if self._written_files:
+                f_list = sorted(self._written_files.items())[:15]
+                parts.append(f"\n【已创建的文件（共{len(self._written_files)}个）】")
+                for f, w in f_list:
+                    parts.append(f"- {f} (由 Worker {w} 创建)")
+                if len(self._written_files) > 15:
+                    parts.append(f"  ... 还有{len(self._written_files)-15}个文件")
+            if self._conflicts:
+                recent = self._conflicts[-3:]
+                parts.append(f"\n⚠️ 文件冲突提示（最近{len(recent)}条，仅供参考）:")
+                for c in recent:
+                    parts.append(f"  - {c['file']} 被 Worker {c['claimer']} 尝试写入，但已被 Worker {c['owner']} 占用")
+            return "\n".join(parts)
+
+
+# ============================================================
+# 任务类型分类 — 智能模型路由
+# ============================================================
+
+TASK_CATEGORIES = {
+    "coding": {
+        "keywords": ["写代码", "编程", "实现", "函数", "class", "开发", "bug", "调试",
+                      "程序", "算法", "api", "接口", "后端", "前端", "脚本", "编译",
+                      "代码", "重构", "修复", "feature", "模块", "函数", "test", "测试用例"],
+        "models": ["deepseek-v4-pro", "gpt-5.6-sol", "deepseek-v4-flash"]
+    },
+    "writing": {
+        "keywords": ["写文章", "文档", "报告", "文案", "内容", "翻译", "写作", "描述",
+                      "说明", "教程", "readme", "笔记", "总结", "文章", "博客", "markdown"],
+        "models": ["gpt-5.6-sol", "claude-opus-4-6", "qwen3.7-plus"]
+    },
+    "analysis": {
+        "keywords": ["分析", "研究", "评估", "判断", "审查", "对比", "总结", "推荐",
+                      "调研", "思考", "理解", "review", "审阅", "趋势", "评价"],
+        "models": ["deepseek-v4-pro", "qwen3.7-plus", "gpt-5.6-sol"]
+    },
+    "creative": {
+        "keywords": ["创意", "设计", "构思", "头脑风暴", "方案", "策划", "创新",
+                      "灵感", "idea", "设想", "规划", "蓝图", "愿景"],
+        "models": ["gpt-5.6-sol", "claude-opus-4-6", "qwen3.7-plus"]
+    },
+    "data": {
+        "keywords": ["数据", "json", "csv", "结构化", "提取", "整理", "格式", "解析",
+                      "数据库", "sql", "excel", "表格", "统计", "数据集"],
+        "models": ["deepseek-v4-flash", "qwen3.7-plus", "deepseek-v4-pro"]
+    },
+    "search": {
+        "keywords": ["搜索", "查询", "查找", "寻找", "收集", "搜集", "信息", "资料",
+                      "检索", "百度", "google", "搜集"],
+        "models": ["deepseek-v4-flash", "gpt-5.6-sol", "qwen3.7-plus"]
+    },
+    "planning": {
+        "keywords": ["计划", "安排", "流程", "步骤", "路线图", "roadmap", "milestone",
+                      "阶段", "排期", "进度", "甘特图"],
+        "models": ["deepseek-v4-pro", "gpt-5.6-sol", "claude-opus-4-6"]
+    }
+}
+
+# 模型能力评分（0-10），用于最佳匹配
+MODEL_CAPABILITIES = {
+    "deepseek-v4-pro":   {"coding": 9.5, "analysis": 9.0, "data": 8.5, "planning": 8.0, "creative": 6.5, "writing": 7.0, "search": 7.0},
+    "gpt-5.6-sol":       {"coding": 8.5, "analysis": 8.5, "data": 8.0, "planning": 8.5, "creative": 9.0, "writing": 9.0, "search": 7.5},
+    "claude-opus-4-6":   {"coding": 8.0, "analysis": 9.0, "data": 7.5, "planning": 8.5, "creative": 9.0, "writing": 9.5, "search": 7.0},
+    "deepseek-v4-flash": {"coding": 8.0, "analysis": 7.0, "data": 8.0, "planning": 6.5, "creative": 6.0, "writing": 6.5, "search": 8.0},
+    "qwen3.7-plus":      {"coding": 7.5, "analysis": 8.0, "data": 8.0, "planning": 7.5, "creative": 7.5, "writing": 8.0, "search": 7.5},
+    "gpt-5.4":           {"coding": 7.0, "analysis": 7.0, "data": 7.0, "planning": 7.0, "creative": 7.0, "writing": 7.0, "search": 7.0},
+    "gpt-5.5":           {"coding": 7.5, "analysis": 7.5, "data": 7.5, "planning": 7.5, "creative": 7.5, "writing": 7.5, "search": 7.0},
+}
+
+def classify_task(task_text):
+    """对任务文本进行类型分类，返回 (primary_type, scores_dict)"""
+    scores = {}
+    text_lower = task_text.lower()
+    for cat, info in TASK_CATEGORIES.items():
+        score = 0
+        for kw in info["keywords"]:
+            if kw.lower() in text_lower:
+                score += 1
+        if score > 0:
+            scores[cat] = score
+    if not scores:
+        scores = {"analysis": 1}  # 默认
+    sorted_cats = sorted(scores.items(), key=lambda x: -x[1])
+    return sorted_cats[0][0], scores
+
+def select_best_model(task_text, available_models, used_models=None, preferred_models=None):
+    """根据任务类型从可用模型中选择最佳模型"""
+    used_models = set(used_models or [])
+    preferred_models = set(preferred_models or [])
+    primary_type, _ = classify_task(task_text)
+
+    # 筛选在能力表里的可用模型
+    candidates = [m for m in available_models if m in MODEL_CAPABILITIES]
+    if not candidates:
+        candidates = available_models  # 回退
+    if not candidates:
+        return None
+
+    scored = []
+    for m in candidates:
+        cap = MODEL_CAPABILITIES.get(m, {})
+        cap_score = cap.get(primary_type, 5.0)
+        # 已用过的模型降权
+        penalty = 3.0 if m in used_models else 0
+        # 首选模型加分
+        bonus = 2.0 if m in preferred_models else 0
+        final = cap_score - penalty + bonus
+        scored.append((final, m))
+
+    scored.sort(key=lambda x: -x[0])
+    return scored[0][1]
+
+
+# ============================================================
 # WorkflowEngine — 多 AI 团队工作流引擎
 # 架构: 领导规划 → worker 并行(带重试) → 领导审查 → 汇报总结 · 人可随时介入
 # ============================================================
@@ -4008,6 +4188,7 @@ class WorkflowEngine:
     _ROUND_NAMES = ["调研", "执行", "精修", "终审", "收尾", "优化", "复查", "交付"]
     _MAX_SAFETY_ROUNDS = 20
     _MAX_WORKER_LOOPS = 10
+    _STAGNATION_MAX = 3  # 连续多少轮无进展即自动终止
 
     _REFUSAL_PATTERNS = [
         "没有权限", "无法执行", "不能执行", "没有工具", "无法访问",
@@ -4043,6 +4224,18 @@ class WorkflowEngine:
         self._event_lock = threading.Lock()  # 线程安全锁
         self._working_models = set(worker_models or [self._DEFAULT_MASTER])  # 当前可用的模型
         self._failed_models = {}  # model -> {reason, round, timestamp}
+
+        # ---- 新增：SharedWorkspace 协调器（在 run() 中创建） ----
+        self._shared_workspace = None
+
+        # ---- 新增：模型性能跟踪 ----
+        self._model_performance = {}  # model -> {success, fail, total, last_error}
+        for m in (worker_models or [self._DEFAULT_MASTER]):
+            self._model_performance[m] = {"success": 0, "fail": 0, "total": 0, "last_error": ""}
+
+        # ---- 新增：动态迭代终止 ----
+        self._iteration_progress = []  # 每轮记录 {round, new_files, new_chars, summary}
+        self._stagnation_count = 0
 
         # 创建工作区
         ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -4109,6 +4302,22 @@ class WorkflowEngine:
                     abs_path = self.workspace / rel_path
                     abs_path.parent.mkdir(parents=True, exist_ok=True)
                     text = content_match.group(1).strip() if content_match else raw
+
+                    # 协调检查：如果文件已被其他 worker 占用，追加后缀
+                    if self._shared_workspace:
+                        claimed = self._shared_workspace.claim_file(rel_path, worker_idx)
+                        if not claimed:
+                            # 冲突：追加 worker 后缀
+                            p = Path(rel_path)
+                            stem = p.stem
+                            suffix = p.suffix
+                            rel_path = f"{stem}_worker{worker_idx}{suffix}"
+                            abs_path = self.workspace / rel_path
+                            abs_path.parent.mkdir(parents=True, exist_ok=True)
+                            self._shared_workspace.claim_file(rel_path, worker_idx)
+                            conflict_note = f"\n\n[系统提示: 文件 {path_match.group(1)} 已被其他 AI 同事创建，此版本保存为 {rel_path}]"
+                            text += conflict_note
+
                     abs_path.write_text(text, encoding="utf-8")
                     self.final_output_files.append(str(abs_path))
                     return f"[OK] 已写入 {rel_path} ({len(text)} 字符)"
@@ -4160,7 +4369,7 @@ class WorkflowEngine:
                 MOUSEEVENTF_RIGHTDOWN = 0x0008
                 MOUSEEVENTF_RIGHTUP = 0x0010
                 MOUSEEVENTF_MIDDLEDOWN = 0x0020
-                MOUSEEVENTF_MIDDLEDOWN = 0x0040
+                MOUSEEVENTF_MIDDLEUP = 0x0040
                 btn = "left"
                 bm = re.search(r'button:\s*(\w+)', raw)
                 if bm:
@@ -4170,7 +4379,7 @@ class WorkflowEngine:
                     ctypes.windll.user32.mouse_event(MOUSEEVENTF_RIGHTUP, 0, 0, 0, 0)
                 elif btn == "middle":
                     ctypes.windll.user32.mouse_event(MOUSEEVENTF_MIDDLEDOWN, 0, 0, 0, 0)
-                    ctypes.windll.user32.mouse_event(0x0040, 0, 0, 0, 0)
+                    ctypes.windll.user32.mouse_event(MOUSEEVENTF_MIDDLEUP, 0, 0, 0, 0)
                 else:
                     ctypes.windll.user32.mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0)
                     ctypes.windll.user32.mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0)
@@ -4307,9 +4516,21 @@ class WorkflowEngine:
     # ---------- Worker 执行（含实时状态推送） ----------
 
     def _run_worker(self, model, task, idx, round_num):
+        # 注册到协调器
+        if self._shared_workspace:
+            self._shared_workspace.register_worker(idx, task, model)
+            self._shared_workspace.update_status(idx, "thinking")
+
+        # 注入团队协作上下文
+        team_context = ""
+        if self._shared_workspace:
+            ctx = self._shared_workspace.get_context(idx)
+            if ctx:
+                team_context = f"\n\n## 团队协作信息\n{ctx}\n"
+
         msgs = [{"role": "system", "content": (
             f"你是AI工作流中的专家。当前第{round_num}轮（{self._ROUND_NAMES[min(round_num-1,2)]}）。\n"
-            f"工作区: {self.workspace}\n\n"
+            f"工作区: {self.workspace}\n{team_context}\n"
             f"【文本工具协议 — 你只管输出标记，系统替你执行】\n"
             f"你不需要真的执行任何命令，只需在回复中混入工具标记，系统会自动解析并执行。\n"
             f"工具标记格式（大小写均可）：\n\n"
@@ -4333,6 +4554,7 @@ class WorkflowEngine:
         final = ""
         content = ""
         refusal_count = 0
+        tool_call_count = 0
 
         # 通知前端：worker 开始连接
         self._emit_event("wf_worker_thinking", {
@@ -4344,10 +4566,14 @@ class WorkflowEngine:
         for it in range(self._MAX_WORKER_LOOPS):
             if self._stop_event.is_set():
                 final = "[⏹️ 工作流已暂停]"
+                if self._shared_workspace:
+                    self._shared_workspace.update_status(idx, "stopped")
                 break
             self._pause_event.wait()
             if self._stop_event.is_set():
                 final = "[⏹️ 工作流已暂停]"
+                if self._shared_workspace:
+                    self._shared_workspace.update_status(idx, "stopped")
                 break
 
             # 检查人介入（每次迭代前）
@@ -4383,6 +4609,13 @@ class WorkflowEngine:
                     clean = self._strip_tools(content)
                     msgs.append({"role": "assistant", "content": clean or f"[第{it+1}轮工具调用]"})
                     for tc in tools:
+                        tool_call_count += 1
+                        # 每执行 2 个工具后检查一次介入和暂停
+                        if tool_call_count % 2 == 0:
+                            mid_intervention = self._check_intervention("worker")
+                            if mid_intervention:
+                                msgs.append({"role": "user", "content": f"【人类介入指示】{mid_intervention}"})
+
                         r = self._exec_tool(tc["name"], tc["raw"], idx)
                         logs.append({"tool": tc["name"], "summary": tc["raw"][:80], "result": r[:200]})
                         msgs.append({"role": "user", "content": f"[TOOL: {tc['name']}] → {r[:3000]}"})
@@ -4393,6 +4626,12 @@ class WorkflowEngine:
                             "result": r[:200],
                             "message": f"🔧 执行工具 {tc['name']}: {r[:100]}"
                         })
+                        # 每执行完一个工具检查暂停
+                        if self._stop_event.is_set():
+                            break
+                        self._pause_event.wait()
+                    if self._stop_event.is_set():
+                        break
                     # 继续思考
                     self._emit_event("wf_worker_thinking", {
                         "index": idx, "round": round_num, "model": model,
@@ -4415,9 +4654,23 @@ class WorkflowEngine:
                     })
                 else:
                     final = content
+                    # 记录模型成功
+                    if model in self._model_performance:
+                        self._model_performance[model]["success"] += 1
+                        self._model_performance[model]["total"] += 1
+                    if self._shared_workspace:
+                        self._shared_workspace.update_status(idx, "completed")
                     break
             except Exception as e:
-                if it == 0: final = f"[错误] {e}"
+                # 记录模型失败
+                if model in self._model_performance:
+                    self._model_performance[model]["fail"] += 1
+                    self._model_performance[model]["total"] += 1
+                    self._model_performance[model]["last_error"] = str(e)[:200]
+                if self._shared_workspace:
+                    self._shared_workspace.update_status(idx, "error")
+                if it == 0:
+                    final = f"[错误] {e}"
                 break
 
         if not final and content:
@@ -4429,9 +4682,24 @@ class WorkflowEngine:
     def _run_worker_with_retry(self, model, task, idx, round_num, max_retries=2):
         retries = 0
         used_models = [model]
+        consecutive_network_error = 0
         while retries <= max_retries:
             result, logs = self._run_worker(model, task, idx, round_num)
             is_error = result.startswith("[错误]") or result.startswith("❌")
+
+            # 错误分类（Fix 3: 精细化失败处理）
+            error_type = "unknown"
+            if is_error:
+                err_lower = result.lower()
+                if "timeout" in err_lower or "connection" in err_lower or "network" in err_lower or "reset" in err_lower:
+                    error_type = "network"
+                elif "rate limit" in err_lower or "quota" in err_lower or "token" in err_lower:
+                    error_type = "quota"
+                elif "content_filter" in err_lower or "safety" in err_lower or "refuse" in err_lower:
+                    error_type = "content_filter"
+                else:
+                    error_type = "model_error"
+
             if not is_error:
                 return result, logs, used_models, retries
 
@@ -4440,24 +4708,39 @@ class WorkflowEngine:
                 break
 
             pool = [m for m in self.worker_models if m in self._working_models]
-            available = [m for m in pool if m not in used_models]
-            if not available:
-                break
-            new_model = available[0]
-            used_models.append(new_model)
 
-            if idx not in self._retry_history:
-                self._retry_history[idx] = []
-            self._retry_history[idx].append({
-                "from": model, "to": new_model,
-                "reason": result[:200], "round": round_num,
-            })
-            model = new_model
-            self._emit_event("wf_worker_retry", {
-                "index": idx, "round": round_num,
-                "from_model": used_models[-2], "to_model": new_model,
-                "reason": result[:200],
-            })
+            # 智能重试策略
+            if error_type == "network" and consecutive_network_error < 1:
+                # 网络错误：先重试同模型一次（可能是瞬断）
+                new_model = model
+                consecutive_network_error += 1
+                retries -= 1  # 网络重试不计入总重试次数
+                # 等待一小段时间再重试
+                time.sleep(2)
+            else:
+                consecutive_network_error = 0
+                # 模型/配额错误：换模型
+                available = [m for m in pool if m not in used_models]
+                if not available:
+                    break
+                # 尽量选同类型模型（"编程类"模型失败换另一个编程类模型）
+                new_model = available[0]
+                used_models.append(new_model)
+
+            if new_model != model:
+                if idx not in self._retry_history:
+                    self._retry_history[idx] = []
+                self._retry_history[idx].append({
+                    "from": model, "to": new_model,
+                    "reason": f"[{error_type}] {result[:200]}", "round": round_num,
+                })
+                model = new_model
+                self._emit_event("wf_worker_retry", {
+                    "index": idx, "round": round_num,
+                    "from_model": used_models[-2] if len(used_models) >= 2 else model,
+                    "to_model": new_model,
+                    "reason": f"[{error_type}] {result[:200]}",
+                })
 
         if idx not in self._retry_history:
             self._retry_history[idx] = []
@@ -4495,25 +4778,59 @@ class WorkflowEngine:
                 working.append(m)
             else:
                 working.append(self.master_model)  # 降级到主模型
+
+        # 为每个任务智能选择模型（而非轮询）
+        used_models = set()
+        assigned_models = []
+        for i in range(wc):
+            t = tasks[i] if i < len(tasks) else f"请为完成以下任务做贡献：{self.task}"
+            if working:
+                # 尝试根据任务类型匹配最佳模型
+                best = select_best_model(t, working, used_models=list(used_models))
+                if best is None:
+                    best = working[i % len(working)]
+                # 如果最佳模型已被用且还有别的可用，换下一个
+                if best in used_models:
+                    alt = [m for m in working if m not in used_models]
+                    if alt:
+                        best = alt[0]
+                used_models.add(best)
+                assigned_models.append(best)
+            else:
+                assigned_models.append(self.master_model)
+
         with ThreadPoolExecutor(max_workers=wc) as ex:
             futures = {}
             for i in range(wc):
-                model = working[i % len(working)]
+                model = assigned_models[i % len(assigned_models)]
                 t = tasks[i] if i < len(tasks) else f"请为完成以下任务做贡献：{self.task}"
+                # 判断任务类型，用于日志
+                task_type, _ = classify_task(t)
+                self._emit_event("wf_worker_thinking", {
+                    "index": i, "round": rn, "model": model,
+                    "status": "assigned", "iteration": 0,
+                    "message": f"🎯 为 Worker{i+1} 分配 {model}（{task_type}任务）"
+                })
                 f = ex.submit(self._run_worker_with_retry, model, t, i, rn)
                 futures[f] = i
             for f in as_completed(futures):
                 i = futures[f]
                 try:
-                    result, logs, used_models, retries = f.result(timeout=300)
-                    final_model = used_models[-1] if used_models else working[i % len(working)]
+                    result, logs, used_models_list, retries = f.result(timeout=300)
+                    final_model = used_models_list[-1] if used_models_list else assigned_models[i % len(assigned_models)]
                     results[i] = {"index": i, "model": final_model,
                                   "result": result, "tool_logs": logs,
-                                  "retries": retries, "used_models": used_models}
+                                  "retries": retries, "used_models": used_models_list}
+                    if retries == 0:
+                        self._model_performance[final_model]["success"] += 1
+                    self._model_performance[final_model]["total"] += 1
                 except Exception as e:
-                    model = working[i % len(working)]
+                    model = assigned_models[i % len(assigned_models)]
                     self._working_models.discard(model)
                     self._failed_models[model] = {"reason": str(e)[:200], "round": rn}
+                    if model in self._model_performance:
+                        self._model_performance[model]["fail"] += 1
+                        self._model_performance[model]["total"] += 1
                     try:
                         self._emit_event("wf_worker_failed", {
                             "index": i, "round": rn, "model": model,
@@ -4531,6 +4848,8 @@ class WorkflowEngine:
     def intervene(self, message):
         self._intervention_queue.append(message)
         self._intervention_history.append(message)
+        # 立即唤醒暂停的 worker，让它们尽快处理介入
+        self._pause_event.set()
 
     def _check_intervention(self, phase="worker"):
         if not self._intervention_queue:
@@ -4558,6 +4877,14 @@ class WorkflowEngine:
             return "data: {}\n\n".format(json.dumps(payload, ensure_ascii=False))
         self._emit_callback = _emit
 
+        # 初始化工作区协调器
+        self._shared_workspace = SharedWorkspace(self.workspace)
+
+        # 计算动态最大轮次：任务越长容错越多
+        task_len = len(self.task)
+        dynamic_max = max(5, min(self._MAX_SAFETY_ROUNDS, 3 + task_len // 100))
+        self._stagnation_count = 0
+
         # ---- 第1步：规划 ----
         yield _emit("wf_phase", {"phase": "planning", "message": "🔍 主大脑分析任务并制定工作计划..."})
         plan_data = self._do_planning()
@@ -4578,7 +4905,7 @@ class WorkflowEngine:
         next_tasks_for_plan = tasks
 
         # ---- 动态多轮执行 ----
-        while rn < self._MAX_SAFETY_ROUNDS and not is_complete:
+        while rn < dynamic_max and not is_complete:
             rn += 1
             self._pause_event.wait()
             if self._stop_event.is_set():
@@ -4632,6 +4959,28 @@ class WorkflowEngine:
                             "result": r["result"][:2000] if not stopped else "[已暂停]",
                             "tool_logs": r["tool_logs"]})
 
+            # ---- 进展检测 & 停滞判断（Fix 4: 动态迭代终止） ----
+            new_files_count = 0
+            for r in round_results:
+                for log in r.get("tool_logs", []):
+                    if log["tool"] == "file_write":
+                        new_files_count += 1
+            new_chars = sum(len(r.get("result", "")) for r in round_results)
+            self._iteration_progress.append({
+                "round": rn, "new_files": new_files_count, "new_chars": new_chars
+            })
+            if new_files_count == 0 and new_chars < 200:
+                self._stagnation_count += 1
+                yield _emit("wf_phase", {"phase": "stagnation_check",
+                            "message": f"⏳ 第{rn}轮进展较少（停滞计数: {self._stagnation_count}/{self._STAGNATION_MAX}）"})
+            else:
+                self._stagnation_count = 0
+            if self._stagnation_count >= self._STAGNATION_MAX:
+                yield _emit("wf_phase", {"phase": "early_termination",
+                            "message": f"⏹️ 连续{self._STAGNATION_MAX}轮无明显进展，自动终止迭代"})
+                is_complete = True
+                break
+
             if any(r["result"] == "[⏹️ 工作流已暂停]" for r in round_results):
                 yield _emit("wf_stopped", {"round": rn, "message": f"⏹️ 工作流已在第{rn}轮暂停"})
                 return
@@ -4659,7 +5008,7 @@ class WorkflowEngine:
                 next_tasks_for_plan = next_tasks_for_plan[:wc]
 
         # ---- 最终输出 + 验证 + 汇报 ----
-        while rn < self._MAX_SAFETY_ROUNDS:
+        while rn < dynamic_max:
             rn += 1
             if self._stop_event.is_set():
                 yield _emit("wf_stopped", {"round": rn, "message": f"⏹️ 工作流已在第{rn}轮暂停"})
@@ -4743,10 +5092,15 @@ class WorkflowEngine:
                 "workspace": str(self.workspace), "output_files": self.final_output_files,
                 "message": f"✅ 工作流完成！所有任务已完成并通过验证。文件保存在: {self.workspace}",
                 "verified": True, "total_rounds": rn})
-        elif rn >= self._MAX_SAFETY_ROUNDS:
+        elif self._stagnation_count >= self._STAGNATION_MAX:
             yield _emit("wf_done", {
                 "workspace": str(self.workspace), "output_files": self.final_output_files,
-                "message": f"⚠️ 工作流已达最大安全轮次({self._MAX_SAFETY_ROUNDS})，请检查输出或重新运行。文件保存在: {self.workspace}",
+                "message": f"⏹️ 任务连续{self._STAGNATION_MAX}轮无进展，已自动终止。文件保存在: {self.workspace}",
+                "verified": False, "total_rounds": rn, "terminated_by": "stagnation"})
+        elif rn >= dynamic_max:
+            yield _emit("wf_done", {
+                "workspace": str(self.workspace), "output_files": self.final_output_files,
+                "message": f"⚠️ 工作流已达最大轮次({dynamic_max})，请检查输出或重新运行。文件保存在: {self.workspace}",
                 "verified": False, "total_rounds": rn})
         else:
             yield _emit("wf_done", {
@@ -4806,25 +5160,42 @@ class WorkflowEngine:
             failed_info = "\n\n以下模型已不可用：\n" + "\n".join(
                 f"- {m}: {info['reason'][:100]}" for m, info in self._failed_models.items()
             )
+        # 加入停滞信息，辅助判断
+        progress_info = ""
+        if self._iteration_progress:
+            recent = self._iteration_progress[-3:]
+            progress_info = "\n\n近期进展记录:\n" + "\n".join(
+                f"- 第{p['round']}轮: 新文件={p['new_files']}, 新内容={p['new_chars']}字符"
+                for p in recent
+            )
+
         prompt = (
             f"任务: {self.task}\n第{rn}轮结果:\n{results_summary}\n\n"
             f"当前可用专家模型: {', '.join(working) if working else '无（使用主大脑代替）'}"
-            f"{failed_info}\n\n"
-            f"请审查本轮结果。如果任务已完成且输出质量可接受，输出 status=complete，否则输出 status=continue 并给出下一轮任务。\n"
-            f"输出JSON:\n{{\"status\":\"complete|continue\",\"review\":\"审查意见\",\"next_tasks\":[\"任务1\",\"任务2\"]}}"
+            f"{failed_info}{progress_info}\n\n"
+            f"请审查本轮结果，完成度评分（0-100%）。"
+            f"如果完成度 >= 90% 或任务核心目标已达成，请标记 status=complete。\n"
+            f"否则输出 status=continue 并给出下一轮任务。\n"
+            f"输出JSON:\n"
+            f"{{\"status\":\"complete|continue\",\"score\":85,\"review\":\"审查意见\",\"next_tasks\":[\"任务1\",\"任务2\"]}}"
         )
         intervention = self._check_intervention("review")
         if intervention:
             prompt += f"\n## 人类介入指示\n{intervention}\n"
         try:
             resp = self._call(self.master_model, [
-                {"role": "system", "content": "你是AI工作流审查员，用JSON输出审查结果。"},
+                {"role": "system", "content": "你是AI工作流审查员，用JSON输出审查结果，包含完成度评分。"},
                 {"role": "user", "content": prompt}])
             text = resp.choices[0].message.content or "{}"
             m = re.search(r'\{[\s\S]*\}', text)
             data = json.loads(m.group()) if m else {"status": "continue", "review": text[:500], "next_tasks": []}
+            score = data.get("score", 50)
+            # 如果分数高但 status 是 continue，自动修正
+            if score is not None and score >= 90 and data.get("status") == "continue":
+                data["status"] = "complete"
+                data["review"] = (data.get("review", "") + f"\n\n[自动判定: 完成度{score}% >= 90%，标记为完成]")
             emit("wf_review", {"review": data.get("review", ""), "status": data.get("status", "continue"),
-                               "next_tasks": data.get("next_tasks", [])})
+                               "next_tasks": data.get("next_tasks", []), "score": score})
             return data
         except Exception as e:
             emit("wf_review", {"review": f"审查出错: {e}", "status": "continue", "next_tasks": []})
@@ -5034,6 +5405,11 @@ def api_workflow_status(workflow_id):
                     "summarizer": engine.summarizer_model},
         "working_models": list(engine._working_models),
         "failed_models": engine._failed_models,
+        # 新增状态字段
+        "model_performance": engine._model_performance,
+        "iteration_progress": engine._iteration_progress,
+        "stagnation_count": engine._stagnation_count,
+        "stagnation_max": engine._STAGNATION_MAX,
     })
 
 
