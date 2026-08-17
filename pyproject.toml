@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=64", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sermesai"
+version = "0.1.0"
+description = "SermesAI — 命令行 AI Agent 框架"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [
+    {name = "SermesAI Team"},
+]
+
+dependencies = [
+    "openai>=1.0",
+    "requests>=2.31",
+]
+
+[project.scripts]
+sermes = "sermesai.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["sermesai*"]

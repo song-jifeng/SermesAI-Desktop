@@ -1,0 +1,3603 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SermesAI Desktop</title>
+<link rel="icon" href="/static/icon.jpg" type="image/jpeg">
+<link rel="apple-touch-icon" href="/static/icon.jpg">
+<style>
+  /* ===== CSS Variables ===== */
+  :root {
+    --bg-primary: #1a1a2e;
+    --bg-secondary: #16213e;
+    --bg-tertiary: #0f3460;
+    --bg-card: #1e2745;
+    --bg-hover: #253050;
+    --bg-input: #0d1b2a;
+    --text-primary: #e8e8e8;
+    --text-secondary: #a0a0b8;
+    --text-muted: #6c6c8a;
+    --accent: #4f8cff;
+    --accent-hover: #3a73e8;
+    --accent-glow: rgba(79, 140, 255, 0.3);
+    --border: #2a2a4a;
+    --success: #4ade80;
+    --warning: #fbbf24;
+    --error: #f87171;
+    --sidebar-width: 280px;
+    --radius: 10px;
+    --radius-sm: 6px;
+    --shadow: 0 4px 20px rgba(0,0,0,0.3);
+    --transition: all 0.2s ease;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    height: 100vh;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  .app-container { display: flex; height: 100vh; width: 100vw; }
+
+  /* ===== Sidebar ===== */
+  .sidebar {
+    width: var(--sidebar-width);
+    min-width: var(--sidebar-width);
+    background: var(--bg-secondary);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    transition: var(--transition);
+    position: relative;
+    z-index: 10;
+  }
+
+  .sidebar-header {
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .sidebar-header .logo-img {
+    width: 36px; height: 36px;
+    border-radius: var(--radius-sm);
+    object-fit: cover;
+    flex-shrink: 0;
+  }
+
+  .sidebar-header h1 {
+    font-size: 15px; font-weight: 600;
+    color: var(--text-primary); flex: 1;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+
+  .sidebar-header .model-badge {
+    font-size: 10px; background: var(--accent);
+    color: white; padding: 2px 8px; border-radius: 10px;
+    white-space: nowrap;
+  }
+
+  .tabs {
+    display: flex; border-bottom: 1px solid var(--border);
+  }
+
+  .tab-btn {
+    flex: 1; padding: 10px 8px; font-size: 12px; font-weight: 500;
+    background: none; border: none; color: var(--text-muted);
+    cursor: pointer; transition: var(--transition);
+    border-bottom: 2px solid transparent;
+  }
+
+  .tab-btn:hover { color: var(--text-secondary); }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  .new-chat-btn {
+    margin: 10px 16px; padding: 10px;
+    background: var(--accent); color: white;
+    border: none; border-radius: var(--radius-sm);
+    cursor: pointer; font-size: 13px; font-weight: 500;
+    transition: var(--transition);
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+  }
+
+  .new-chat-btn:hover { background: var(--accent-hover); box-shadow: 0 0 20px var(--accent-glow); }
+
+  .search-box {
+    margin: 0 16px 8px; position: relative;
+  }
+
+  .search-box input {
+    width: 100%; padding: 8px 12px 8px 32px;
+    background: var(--bg-input); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); color: var(--text-primary);
+    font-size: 12px; outline: none; transition: var(--transition);
+  }
+
+  .search-box input:focus { border-color: var(--accent); }
+  .search-box .icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: 12px; }
+
+  .conv-list { flex: 1; overflow-y: auto; padding: 0 8px; }
+  .conv-list::-webkit-scrollbar { width: 4px; }
+  .conv-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .conv-item {
+    padding: 10px 12px; margin: 2px 0;
+    border-radius: var(--radius-sm); cursor: pointer;
+    transition: var(--transition);
+    display: flex; align-items: center; gap: 8px;
+  }
+
+  .conv-item:hover { background: var(--bg-hover); }
+  .conv-item.active { background: var(--bg-tertiary); border-left: 3px solid var(--accent); }
+  .conv-item .conv-icon { font-size: 16px; color: var(--text-muted); flex-shrink: 0; }
+  .conv-item .conv-info { flex: 1; overflow: hidden; }
+  .conv-item .conv-title { font-size: 13px; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .conv-item .conv-meta { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+  .conv-item .conv-delete { opacity: 0; color: var(--text-muted); cursor: pointer; padding: 4px; border-radius: 4px; transition: var(--transition); font-size: 14px; background: none; border: none; }
+  .conv-item:hover .conv-delete { opacity: 1; }
+  .conv-item .conv-delete:hover { color: var(--error); background: rgba(248, 113, 113, 0.1); }
+
+  .sidebar-footer {
+    padding: 12px 16px; border-top: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 4px;
+  }
+
+  .sidebar-footer .setting-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 7px 10px; border-radius: var(--radius-sm);
+    cursor: pointer; transition: var(--transition);
+    font-size: 13px; color: var(--text-secondary);
+    background: none; border: none; width: 100%; text-align: left;
+  }
+
+  .sidebar-footer .setting-item:hover { background: var(--bg-hover); color: var(--text-primary); }
+  .sidebar-footer .setting-item .icon { font-size: 16px; width: 20px; text-align: center; }
+
+  /* ===== Main ===== */
+  .main-area { flex: 1; display: flex; flex-direction: column; background: var(--bg-primary); position: relative; overflow: hidden; }
+
+  .chat-header {
+    padding: 12px 24px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 12px;
+    background: var(--bg-secondary); min-height: 52px;
+  }
+
+  .chat-header .current-title { font-size: 14px; font-weight: 500; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chat-header .model-selector { padding: 4px 10px; background: var(--bg-input); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text-primary); font-size: 12px; cursor: pointer; outline: none; }
+  .chat-header .model-selector:focus { border-color: var(--accent); }
+  .chat-header .model-selector option { background: #1a1a2e; color: #e8e8e8; }
+
+  .messages-container { flex: 1; overflow-y: auto; padding: 20px 0; }
+  .messages-container::-webkit-scrollbar { width: 6px; }
+  .messages-container::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  .messages-container::-webkit-scrollbar-track { background: transparent; }
+
+  .message { display: flex; padding: 8px 24px; gap: 12px; max-width: 900px; margin: 0 auto; width: 100%; animation: fadeIn 0.3s ease; }
+
+  .message .avatar { width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 14px; margin-top: 4px; overflow: hidden; }
+  .message.user .avatar { background: linear-gradient(135deg, var(--accent), #6366f1); color: white; }
+  .message.assistant .avatar { background: linear-gradient(135deg, #7c3aed, #ec4899); color: white; }
+  .message.assistant .avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+  .message .bubble { flex: 1; padding: 8px 0; line-height: 1.7; font-size: 14px; overflow-wrap: break-word; word-break: break-word; }
+  .message .bubble p { margin: 8px 0; }
+  .message .bubble pre { margin: 10px 0; padding: 14px 16px; background: var(--bg-input); border-radius: var(--radius-sm); overflow-x: auto; font-size: 13px; font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace; border: 1px solid var(--border); }
+  .message .bubble code { font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace; font-size: 13px; background: var(--bg-input); padding: 2px 6px; border-radius: 4px; }
+  .message .bubble pre code { background: none; padding: 0; }
+  .message .bubble img { max-width: 100%; border-radius: var(--radius-sm); margin: 10px 0; }
+
+  .typing-indicator { display: flex; gap: 4px; padding: 4px 0; }
+  .typing-indicator span { width: 6px; height: 6px; background: var(--text-muted); border-radius: 50%; animation: typing 1.4s infinite; }
+  .typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
+  .typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes typing { 0%, 60%, 100% { opacity: 0.3; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-4px); } }
+
+  /* ===== Tool Call Status ===== */
+  .tool-status {
+    max-width: 900px; margin: 2px auto; padding: 4px 24px;
+    font-size: 12px; color: var(--text-muted);
+    display: flex; align-items: center; gap: 6px;
+    animation: fadeIn 0.2s ease;
+  }
+  .tool-status .tool-icon { font-size: 14px; }
+  .tool-status .tool-name { color: var(--accent); font-weight: 500; }
+  .tool-status .tool-result-icon { color: var(--success); }
+  .tool-status .tool-args { color: var(--text-muted); font-family: monospace; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 300px; }
+
+  /* ===== Input Area ===== */
+  .input-area { padding: 12px 24px 20px; background: var(--bg-primary); border-top: 1px solid var(--border); }
+  .input-wrapper { max-width: 900px; margin: 0 auto; display: flex; gap: 8px; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 12px; padding: 4px; transition: var(--transition); }
+  .input-wrapper:focus-within { border-color: var(--accent); box-shadow: 0 0 20px var(--accent-glow); }
+  .input-wrapper textarea { flex: 1; background: none; border: none; padding: 10px 14px; color: var(--text-primary); font-size: 14px; font-family: inherit; resize: none; outline: none; max-height: 150px; line-height: 1.5; }
+  .input-wrapper textarea::placeholder { color: var(--text-muted); }
+  .input-wrapper .send-btn { width: 38px; height: 38px; border-radius: 50%; background: var(--accent); color: white; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: var(--transition); flex-shrink: 0; align-self: flex-end; margin-bottom: 2px; }
+  .input-wrapper .send-btn:hover { background: var(--accent-hover); transform: scale(1.05); }
+  .input-wrapper .send-btn:disabled { background: var(--border); cursor: not-allowed; transform: none; }
+  .input-info { max-width: 900px; margin: 6px auto 0; font-size: 11px; color: var(--text-muted); display: flex; justify-content: space-between; padding: 0 4px; }
+
+  /* ===== Agent Mode Toggle ===== */
+  .input-toolbar {
+    max-width: 900px; margin: 0 auto 6px; padding: 0 4px;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .agent-toggle {
+    display: flex; align-items: center; gap: 6px;
+    cursor: pointer; font-size: 12px; color: var(--text-muted);
+    padding: 3px 8px; border-radius: 4px; transition: var(--transition);
+    user-select: none;
+  }
+  .agent-toggle:hover { background: var(--bg-hover); }
+  .agent-toggle.active { color: var(--accent); }
+  .toggle-switch {
+    width: 32px; height: 18px; background: var(--border);
+    border-radius: 10px; position: relative; transition: var(--transition);
+    flex-shrink: 0;
+  }
+  .toggle-switch.active { background: var(--accent); }
+  .toggle-knob {
+    width: 14px; height: 14px; background: white; border-radius: 50%;
+    position: absolute; top: 2px; left: 2px; transition: var(--transition);
+  }
+  .toggle-switch.active .toggle-knob { left: 16px; }
+
+  /* ===== Image Generation ===== */
+  .image-gen-area { display: none; flex: 1; flex-direction: column; padding: 20px 24px; overflow-y: auto; }
+  .image-gen-area.active { display: flex; }
+  .image-gen-input { display: flex; gap: 8px; margin-bottom: 12px; }
+  .image-gen-input input { flex: 1; padding: 10px 14px; background: var(--bg-input); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text-primary); font-size: 14px; outline: none; }
+  .image-gen-input input:focus { border-color: var(--accent); }
+  .image-gen-input button { padding: 10px 20px; background: linear-gradient(135deg, #7c3aed, #ec4899); color: white; border: none; border-radius: var(--radius-sm); cursor: pointer; font-size: 13px; font-weight: 500; transition: var(--transition); white-space: nowrap; }
+  .image-gen-input button:hover { transform: scale(1.02); box-shadow: 0 0 20px rgba(124, 58, 237, 0.3); }
+  .image-gen-input button:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+  .image-gen-options { display: flex; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
+  .image-gen-options select { padding: 6px 10px; background: var(--bg-input); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text-primary); font-size: 12px; outline: none; }
+  .image-gen-options select option { background: #1a1a2e; color: #e8e8e8; }
+
+  /* ===== Image Upload ===== */
+  .image-upload-row { margin-bottom: 12px; }
+  .upload-box {
+    border: 2px dashed var(--border); border-radius: var(--radius-sm);
+    padding: 16px; cursor: pointer; transition: var(--transition);
+    text-align: center; position: relative; min-height: 80px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .upload-box:hover { border-color: var(--accent); background: var(--bg-hover); }
+  .upload-box.has-image { border-style: solid; border-color: var(--accent); padding: 8px; }
+  .upload-placeholder { color: var(--text-muted); font-size: 13px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .upload-placeholder .upload-icon { font-size: 24px; }
+  .upload-preview { position: relative; display: inline-block; }
+  .upload-preview img { max-height: 120px; max-width: 100%; border-radius: 4px; display: block; }
+  .upload-clear {
+    position: absolute; top: -8px; right: -8px;
+    width: 22px; height: 22px; border-radius: 50%;
+    background: var(--error); color: white; border: 2px solid var(--bg-card);
+    cursor: pointer; font-size: 12px; display: flex;
+    align-items: center; justify-content: center;
+    transition: var(--transition);
+  }
+  .upload-clear:hover { transform: scale(1.15); }
+  .upload-label { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+
+  .image-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+  .image-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; transition: var(--transition); }
+  .image-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .image-card img { width: 100%; display: block; }
+  .image-card .image-info { padding: 10px 14px; font-size: 12px; color: var(--text-muted); display: flex; justify-content: space-between; align-items: center; }
+  .image-card .image-info a { color: var(--accent); text-decoration: none; }
+  .image-card .image-info a:hover { text-decoration: underline; }
+
+  /* ===== Image History ===== */
+  .image-history-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 8px; }
+  .image-history-header h3 { font-size: 15px; font-weight: 600; color: var(--text-primary); margin: 0; }
+  .image-history-actions { display: flex; gap: 8px; }
+  .image-history-btn { padding: 6px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-card); color: var(--text-secondary); cursor: pointer; font-size: 12px; transition: var(--transition); }
+  .image-history-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .image-history-btn.danger:hover { border-color: var(--error); color: var(--error); }
+
+  .history-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+  .history-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; transition: var(--transition); cursor: pointer; position: relative; }
+  .history-card:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: 0 4px 16px rgba(0,0,0,0.2); }
+  .history-card img { width: 100%; display: block; aspect-ratio: 1; object-fit: cover; }
+  .history-card .history-info { padding: 12px 14px; }
+  .history-card .history-prompt { font-size: 13px; color: var(--text-primary); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-bottom: 6px; }
+  .history-card .history-meta { font-size: 11px; color: var(--text-muted); display: flex; justify-content: space-between; align-items: center; }
+  .history-card .history-delete { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; border-radius: 50%; background: rgba(0,0,0,0.6); border: none; color: white; cursor: pointer; font-size: 14px; display: flex; align-items: center; justify-content: center; opacity: 0; transition: var(--transition); }
+  .history-card:hover .history-delete { opacity: 1; }
+  .history-card .history-delete:hover { background: var(--error); }
+  .history-empty { text-align: center; padding: 60px 20px; color: var(--text-muted); }
+  .history-empty .icon { font-size: 48px; display: block; margin-bottom: 12px; }
+  .history-empty p { font-size: 14px; margin: 0; }
+
+  /* Image Preview Modal */
+  .img-preview-modal .modal { width: 90vw; max-width: 900px; background: var(--bg-primary); }
+  .img-preview-modal .modal-body { padding: 0; text-align: center; }
+  .img-preview-modal .modal-body img { max-width: 100%; max-height: 70vh; display: block; margin: 0 auto; }
+  .img-preview-modal .preview-details { padding: 16px 20px; text-align: left; border-top: 1px solid var(--border); }
+  .img-preview-modal .preview-details .detail-row { display: flex; gap: 8px; margin-bottom: 6px; font-size: 13px; }
+  .img-preview-modal .preview-details .detail-label { color: var(--text-muted); min-width: 60px; flex-shrink: 0; }
+  .img-preview-modal .preview-details .detail-value { color: var(--text-primary); word-break: break-all; }
+
+  /* ===== About Modal ===== */
+  .about-modal .modal { width: 640px; max-width: 92vw; background: linear-gradient(145deg, var(--bg-secondary) 0%, #1a1a3e 100%); }
+  .about-modal .modal-body { padding: 0; }
+  .about-hero { text-align: center; padding: 40px 30px 30px; background: linear-gradient(135deg, rgba(124,58,237,0.15) 0%, rgba(236,72,153,0.1) 100%); border-bottom: 1px solid var(--border); }
+  .about-hero-icon { font-size: 56px; margin-bottom: 12px; animation: aboutFloat 3s ease-in-out infinite; }
+  @keyframes aboutFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+  .about-hero-title { font-size: 28px; font-weight: 700; background: linear-gradient(135deg, #7c3aed, #ec4899); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; margin: 0; }
+  .about-hero-subtitle { font-size: 14px; color: var(--text-secondary); margin: 8px 0 0; }
+  .about-version { font-size: 11px; color: var(--text-muted); margin-top: 12px; padding: 4px 14px; background: rgba(124,58,237,0.1); border: 1px solid rgba(124,58,237,0.2); border-radius: 20px; display: inline-block; }
+  .about-section { padding: 24px 30px 0; }
+  .about-section h3 { font-size: 14px; font-weight: 600; color: var(--text-primary); margin: 0 0 14px; display: flex; align-items: center; gap: 6px; }
+  .about-story { background: rgba(0,0,0,0.15); border-radius: var(--radius-sm); padding: 16px 20px; }
+  .about-story p { font-size: 13px; line-height: 1.8; color: var(--text-secondary); margin: 0 0 10px; }
+  .about-story p:last-child { margin-bottom: 0; }
+  .about-story strong { color: var(--accent); }
+  .about-features { display: flex; flex-direction: column; gap: 12px; }
+  .about-feature { display: flex; gap: 14px; align-items: flex-start; padding: 12px 16px; background: rgba(0,0,0,0.12); border-radius: var(--radius-sm); transition: var(--transition); }
+  .about-feature:hover { background: rgba(0,0,0,0.2); transform: translateX(4px); }
+  .about-feature-icon { font-size: 22px; flex-shrink: 0; margin-top: 2px; }
+  .about-feature strong { font-size: 13px; color: var(--text-primary); display: block; margin-bottom: 3px; }
+  .about-feature p { font-size: 12px; color: var(--text-muted); margin: 0; line-height: 1.5; }
+  .about-techs { display: flex; flex-wrap: wrap; gap: 8px; }
+  .about-tech { font-size: 11px; padding: 4px 12px; background: rgba(79,140,255,0.1); border: 1px solid rgba(79,140,255,0.2); border-radius: 16px; color: var(--accent); }
+  .about-footer { text-align: center; padding: 30px; border-top: 1px solid var(--border); margin-top: 24px; }
+  .about-footer p { font-size: 13px; color: var(--text-secondary); margin: 0; }
+  .about-footer strong { color: var(--accent); }
+  .about-footer-sub { font-size: 11px; color: var(--text-muted); margin-top: 6px !important; }
+
+  /* ===== Modal ===== */
+  .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.6); display: none; align-items: center; justify-content: center; z-index: 100; backdrop-filter: blur(4px); }
+  .modal-overlay.active { display: flex; }
+  .modal { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius); width: 520px; max-width: 90vw; max-height: 85vh; overflow-y: auto; box-shadow: var(--shadow); }
+  .modal-header { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+  .modal-header h2 { font-size: 16px; font-weight: 600; }
+  .modal-close { background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 20px; padding: 4px; border-radius: 4px; transition: var(--transition); }
+  .modal-close:hover { color: var(--text-primary); }
+  .modal-body { padding: 20px; }
+  .form-group { margin-bottom: 16px; }
+  .form-group label { display: block; font-size: 13px; color: var(--text-secondary); margin-bottom: 6px; font-weight: 500; }
+  .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 8px 12px; background: var(--bg-input); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text-primary); font-size: 13px; outline: none; transition: var(--transition); }
+  .form-group select option { background: #1a1a2e; color: #e8e8e8; }
+  .form-group input:focus, .form-group select:focus { border-color: var(--accent); }
+  .form-group .hint { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+  .form-group .api-key-display { font-family: monospace; font-size: 12px; padding: 8px 12px; background: var(--bg-input); border-radius: var(--radius-sm); color: var(--text-muted); word-break: break-all; }
+  .form-group .toggle-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
+  .form-group .toggle-row .toggle-switch-big { width: 40px; height: 22px; background: var(--border); border-radius: 11px; position: relative; cursor: pointer; transition: var(--transition); flex-shrink: 0; }
+  .form-group .toggle-row .toggle-switch-big.active { background: var(--accent); }
+  .form-group .toggle-row .toggle-switch-big .knob { width: 18px; height: 18px; background: white; border-radius: 50%; position: absolute; top: 2px; left: 2px; transition: var(--transition); }
+  .form-group .toggle-row .toggle-switch-big.active .knob { left: 20px; }
+  .form-group .toggle-row .toggle-label { font-size: 13px; color: var(--text-primary); }
+  .form-group .toggle-row .toggle-desc { font-size: 11px; color: var(--text-muted); }
+
+  .modal-footer { padding: 12px 20px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 8px; }
+  .btn { padding: 8px 20px; border-radius: var(--radius-sm); border: none; cursor: pointer; font-size: 13px; font-weight: 500; transition: var(--transition); }
+  .btn-primary { background: var(--accent); color: white; }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-secondary { background: var(--bg-hover); color: var(--text-secondary); }
+  .btn-secondary:hover { background: var(--border); color: var(--text-primary); }
+
+  .toast { position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%); padding: 10px 20px; border-radius: var(--radius-sm); font-size: 13px; z-index: 200; opacity: 0; transition: opacity 0.3s ease; pointer-events: none; }
+  .toast.show { opacity: 1; }
+  .toast.success { background: var(--success); color: #000; }
+  .toast.error { background: var(--error); color: white; }
+
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+  .store-skill-card:hover { border-color: var(--accent) !important; transform: translateY(-1px); box-shadow: 0 2px 12px rgba(0,0,0,0.2); }
+
+  /* ===== Vision: Image Upload in Chat ===== */
+  .chat-image-btn {
+    width: 36px; height: 36px; border-radius: 50%;
+    background: transparent; color: var(--text-muted);
+    border: 1px solid var(--border); cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: var(--transition); flex-shrink: 0; font-size: 16px;
+  }
+  .chat-image-btn:hover { background: var(--bg-hover); color: var(--accent); border-color: var(--accent); }
+  .chat-image-btn.has-image { color: var(--accent); border-color: var(--accent); background: var(--bg-hover); }
+  .chat-image-preview {
+    max-width: 900px; margin: 0 auto 6px; padding: 0 4px;
+    display: none; align-items: center; gap: 8px;
+  }
+  .chat-image-preview.active { display: flex; }
+  .chat-image-preview img {
+    height: 60px; width: auto; border-radius: 6px;
+    border: 1px solid var(--border); object-fit: cover;
+  }
+  .chat-image-preview .clear-img {
+    width: 20px; height: 20px; border-radius: 50%;
+    background: var(--error); color: white; border: none;
+    cursor: pointer; font-size: 10px; display: flex;
+    align-items: center; justify-content: center;
+    transition: var(--transition);
+  }
+  .chat-image-preview .clear-img:hover { transform: scale(1.15); }
+  .chat-image-preview .img-label { font-size: 11px; color: var(--text-muted); }
+
+  /* ===== Context Compression ===== */
+  .compress-bar {
+    display: none; align-items: center; gap: 8px;
+    padding: 6px 16px; background: rgba(251, 191, 36, 0.1);
+    border-bottom: 1px solid rgba(251, 191, 36, 0.2);
+    font-size: 12px; color: var(--warning);
+  }
+  .compress-bar.active { display: flex; }
+  .compress-btn {
+    padding: 3px 12px; font-size: 11px; font-weight: 500;
+    background: var(--warning); color: #000; border: none;
+    border-radius: 4px; cursor: pointer; transition: var(--transition);
+    white-space: nowrap;
+  }
+  .compress-btn:hover { opacity: 0.85; transform: scale(1.02); }
+
+  /* ===== Premium Welcome Page ===== */
+  .welcome-screen { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--text-muted); padding: 40px; text-align: center; }
+  .welcome-screen .welcome-icon { width: 80px; height: 80px; border-radius: 20px; margin-bottom: 20px; object-fit: cover; }
+  .welcome-screen h2 { font-size: 22px; color: var(--text-secondary); margin-bottom: 8px; }
+  .welcome-screen p { font-size: 14px; max-width: 400px; line-height: 1.6; }
+  .welcome-screen .shortcuts { margin-top: 30px; display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+  .welcome-screen .shortcut-chip { padding: 8px 16px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 20px; font-size: 13px; cursor: pointer; transition: var(--transition); color: var(--text-secondary); }
+  .welcome-screen .shortcut-chip:hover { border-color: var(--accent); color: var(--accent); background: var(--bg-hover); }
+
+  @keyframes welcomePulse {
+    0%, 100% { transform: scale(1); opacity: 0.5; }
+    50% { transform: scale(1.1); opacity: 1; }
+  }
+  .welcome-content { position: relative; z-index: 1; text-align: center; padding: 40px; }
+  .welcome-logo {
+    width: 100px; height: 100px; border-radius: 24px; margin-bottom: 20px;
+    box-shadow: 0 0 60px rgba(79,140,255,0.25), 0 0 120px rgba(79,140,255,0.1);
+    object-fit: cover; transition: transform 0.5s ease;
+  }
+  .welcome-logo:hover { transform: scale(1.05) rotate(2deg); }
+  .welcome-title {
+    font-size: 38px; font-weight: 800; letter-spacing: -1px;
+    background: linear-gradient(135deg, #60a5fa 0%, #a78bfa 50%, #f472b6 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text; margin-bottom: 8px;
+  }
+  .welcome-subtitle {
+    font-size: 15px; color: rgba(255,255,255,0.45);
+    margin-bottom: 10px; font-weight: 400; letter-spacing: 0.5px;
+  }
+  .welcome-model-badges {
+    display: flex; gap: 6px; justify-content: center; margin-bottom: 44px;
+    flex-wrap: wrap;
+  }
+  .welcome-model-badges span {
+    font-size: 10px; padding: 3px 10px; border-radius: 12px;
+    background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.4);
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+  .welcome-buttons {
+    display: flex; gap: 14px; justify-content: center; flex-wrap: wrap;
+  }
+  .welcome-btn {
+    padding: 14px 32px; border-radius: 14px; font-size: 15px; font-weight: 600;
+    cursor: pointer; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    border: none; display: flex; align-items: center; gap: 8px;
+    position: relative; overflow: hidden;
+  }
+  .welcome-btn::after {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,0.1) 0%, transparent 50%);
+    opacity: 0; transition: opacity 0.3s ease;
+  }
+  .welcome-btn:hover::after { opacity: 1; }
+  .welcome-btn-primary {
+    background: linear-gradient(135deg, #4f8cff, #6366f1);
+    color: white; box-shadow: 0 4px 24px rgba(79,140,255,0.35);
+    min-width: 160px; justify-content: center;
+  }
+  .welcome-btn-primary:hover {
+    transform: translateY(-3px); box-shadow: 0 8px 40px rgba(79,140,255,0.45);
+  }
+  .welcome-btn-secondary {
+    background: rgba(255,255,255,0.07); color: rgba(255,255,255,0.75);
+    backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.1);
+    min-width: 140px; justify-content: center;
+  }
+  .welcome-btn-secondary:hover {
+    background: rgba(255,255,255,0.12); transform: translateY(-3px);
+    color: rgba(255,255,255,0.95); border-color: rgba(255,255,255,0.2);
+  }
+  .welcome-btn-accent {
+    background: linear-gradient(135deg, #7c3aed, #ec4899);
+    color: white; box-shadow: 0 4px 24px rgba(124,58,237,0.3);
+    min-width: 140px; justify-content: center;
+  }
+  .welcome-btn-accent:hover {
+    transform: translateY(-3px); box-shadow: 0 8px 40px rgba(124,58,237,0.4);
+  }
+  .welcome-footer {
+    position: absolute; bottom: 20px; z-index: 1;
+    font-size: 11px; color: rgba(255,255,255,0.2);
+  }
+
+  /* ===== Contact Modal ===== */
+  .contact-qr {
+    text-align: center; padding: 20px;
+  }
+  .contact-qr img {
+    width: 240px; height: 240px; border-radius: 12px;
+    margin-bottom: 16px; box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+  }
+  .contact-qr p {
+    font-size: 14px; color: var(--text-secondary);
+    margin-bottom: 4px;
+  }
+  .contact-qr .hint {
+    font-size: 12px; color: var(--text-muted);
+  }
+
+  @media (max-width: 768px) {
+    .sidebar { position: fixed; left: -280px; height: 100%; z-index: 50; transition: left 0.3s ease; }
+    .sidebar.open { left: 0; }
+  }
+
+  /* ===== Landing Page ===== */
+  .landing-page {
+    position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+    z-index: 1000; overflow: hidden;
+    display: flex; flex-direction: column;
+    background: linear-gradient(135deg, #0a0a1a 0%, #1a1a3e 50%, #0f2940 100%);
+    transition: all 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .landing-page.hidden {
+    opacity: 0; transform: scale(1.08);
+    pointer-events: none;
+  }
+  .landing-page .landing-bg {
+    position: absolute; top: 0; left: 0;
+    width: 100%; height: 100%;
+    object-fit: cover;
+  }
+  .landing-page .landing-gradient {
+    position: absolute; bottom: 0; left: 0;
+    width: 100%; height: 55%;
+    background: linear-gradient(to top, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.4) 40%, transparent 100%);
+  }
+  .landing-page .landing-top {
+    position: relative; z-index: 2;
+    flex: 1; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 40px;
+  }
+  .landing-page .landing-top .logo {
+    width: 80px; height: 80px; border-radius: 20px;
+    box-shadow: 0 0 60px rgba(79,140,255,0.3);
+    margin-bottom: 20px;
+  }
+  .landing-page .landing-top h1 {
+    font-size: 42px; font-weight: 800; color: white;
+    letter-spacing: -1px; text-shadow: 0 2px 20px rgba(0,0,0,0.5);
+    margin-bottom: 8px;
+  }
+  .landing-page .landing-top p {
+    font-size: 16px; color: rgba(255,255,255,0.6);
+    text-shadow: 0 1px 10px rgba(0,0,0,0.5);
+    letter-spacing: 1px;
+  }
+  .landing-page .landing-buttons {
+    position: relative; z-index: 2;
+    display: flex; gap: 14px; justify-content: center;
+    padding: 40px 24px 60px;
+  }
+  .landing-btn {
+    padding: 14px 32px; border-radius: 14px; font-size: 15px; font-weight: 600;
+    cursor: pointer; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    border: none; display: flex; align-items: center; gap: 8px;
+    backdrop-filter: blur(12px);
+  }
+  .landing-btn:hover {
+    transform: translateY(-3px);
+  }
+  .landing-btn-primary {
+    background: linear-gradient(135deg, #4f8cff, #6366f1);
+    color: white; box-shadow: 0 4px 24px rgba(79,140,255,0.4);
+    padding: 14px 48px;
+  }
+  .landing-btn-primary:hover {
+    box-shadow: 0 8px 40px rgba(79,140,255,0.5);
+  }
+  .landing-btn-secondary {
+    background: rgba(255,255,255,0.12);
+    color: rgba(255,255,255,0.85);
+    border: 1px solid rgba(255,255,255,0.15);
+  }
+  .landing-btn-secondary:hover {
+    background: rgba(255,255,255,0.18);
+    color: white;
+  }
+
+  @media (max-width: 640px) {
+    .landing-page .landing-top h1 { font-size: 28px; }
+    .landing-page .landing-buttons { flex-direction: column; align-items: center; padding: 24px 16px 40px; }
+    .landing-btn { width: 100%; max-width: 280px; justify-content: center; }
+    .landing-btn-primary { padding: 14px 32px; }
+  }
+
+  /* ===== Parallel Multi-Model Area ===== */
+  .parallel-area { flex: 1; overflow-y: auto; }
+  .parallel-area::-webkit-scrollbar { width: 6px; }
+  .parallel-area::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  .model-selector-card select option { background: #1a1a2e; color: #e8e8e8; }
+  .worker-panel { transition: all 0.2s ease; }
+  .worker-result::-webkit-scrollbar { width: 4px; }
+  .worker-result::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  .worker-result pre { margin: 6px 0; padding: 8px 10px; background: var(--bg-input); border-radius: 4px; overflow-x: auto; font-size: 11px; font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace; border: 1px solid var(--border); }
+  .worker-result code { font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace; font-size: 11px; background: var(--bg-input); padding: 1px 4px; border-radius: 3px; }
+  .worker-result p { margin: 4px 0; }
+	  .workflow-area { flex: 1; overflow-y: auto; }
+	  .workflow-area::-webkit-scrollbar { width: 6px; }
+	  .workflow-area::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+	  .wf-round-card { border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background: var(--bg-card); margin-bottom: 12px; transition: all 0.3s ease; }
+	  .wf-round-card.active { border-color: var(--accent); box-shadow: 0 0 20px rgba(99,102,241,0.15); }
+	  .wf-round-card.done { border-color: #22c55e; }
+	  .wf-round-header { padding: 10px 14px; display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; border-bottom: 1px solid var(--border); }
+	  .wf-round-body { padding: 0; }
+	  	  .wf-worker-card { padding: 10px 14px; border-bottom: 1px solid rgba(255,255,255,0.04); transition: all 0.3s ease; }
+	  .wf-worker-card.thinking {
+	    border-left: 3px solid var(--accent);
+	    background: rgba(79,140,255,0.05);
+	    animation: wf-pulse 1.5s ease-in-out infinite;
+	  }
+	  .wf-worker-card.calling-api {
+	    border-left: 3px solid #f59e0b;
+	    background: rgba(245,158,11,0.05);
+	    animation: wf-pulse 1.0s ease-in-out infinite;
+	  }
+	  .wf-worker-card.executing-tool {
+	    border-left: 3px solid #22c55e;
+	    background: rgba(34,197,94,0.05);
+	    animation: none;
+	  }
+	  .wf-worker-card.done-worker {
+	    border-left: 3px solid #22c55e;
+	    background: rgba(34,197,94,0.03);
+	  }
+	  .wf-worker-card.failed-worker {
+	    border-left: 3px solid #ef4444;
+	    background: rgba(239,68,68,0.05);
+	  }
+	  @keyframes wf-pulse {
+	    0% { box-shadow: inset 0 0 0 0 rgba(79,140,255,0); }
+	    50% { box-shadow: inset 0 0 8px 0 rgba(79,140,255,0.15); }
+	    100% { box-shadow: inset 0 0 0 0 rgba(79,140,255,0); }
+	  }
+	  @keyframes wf-dot-bounce {
+	    0%, 80%, 100% { transform: scale(0); opacity: 0.3; }
+	    40% { transform: scale(1); opacity: 1; }
+	  }
+	  .wf-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin: 0 2px; background: var(--accent); }
+	  .wf-dot:nth-child(1) { animation: wf-dot-bounce 1.4s ease-in-out 0s infinite both; }
+	  .wf-dot:nth-child(2) { animation: wf-dot-bounce 1.4s ease-in-out 0.2s infinite both; }
+	  .wf-dot:nth-child(3) { animation: wf-dot-bounce 1.4s ease-in-out 0.4s infinite both; }
+	  .wf-worker-card:last-child { border-bottom: none; }
+	  .wf-tool-log { font-size: 11px; color: var(--text-muted); padding: 4px 0 4px 16px; }
+	  .wf-tool-log .tool-icon { margin-right: 4px; }
+	  .wf-review-card { padding: 12px 14px; background: rgba(99,102,241,0.06); border-top: 1px solid var(--border); font-size: 12px; line-height: 1.5; }
+	  .wf-file-path { word-break: break-all; background: var(--bg-input); padding: 8px 12px; border-radius: 4px; font-family: 'Cascadia Code', 'Consolas', monospace; font-size: 11px; margin: 6px 0; }
+	  /* 工作流历史记录 */
+	  .wf-history-item { padding: 12px 14px; border-bottom: 1px solid var(--border); cursor: pointer; transition: background 0.2s; }
+	  .wf-history-item:hover { background: rgba(255,255,255,0.03); }
+	  .wf-history-item:last-child { border-bottom: none; }
+	  .wf-history-item .task { font-size: 13px; font-weight: 600; color: var(--text-primary); margin-bottom: 4px; }
+	  .wf-history-item .meta { font-size: 11px; color: var(--text-muted); }
+	  .wf-history-item .meta span { margin-right: 12px; }
+	  .wf-history-detail { font-size: 12px; line-height: 1.6; }
+	  .wf-history-detail .section-title { font-size: 13px; font-weight: 600; color: var(--text-primary); margin: 12px 0 6px; padding-bottom: 4px; border-bottom: 1px solid var(--border); }
+	  .wf-history-detail .worker-result { padding: 8px 10px; background: var(--bg-input); border-radius: 4px; margin: 4px 0; max-height: 200px; overflow-y: auto; white-space: pre-wrap; font-family: 'Cascadia Code', 'Consolas', monospace; font-size: 11px; }
+</style>
+<link rel="stylesheet" href="/static/premium.css?v=2">
+<link rel="stylesheet" href="/static/vision.css?v=1">
+</head>
+<body>
+
+<!-- ===== Landing Page (Full Screen) ===== -->
+<div class="landing-page" id="landingPage">
+  <img src="/static/welcome-bg.png" class="landing-bg" alt="SermesAI">
+  <div class="landing-gradient"></div>
+  <div class="landing-top">
+    <h1>SermesAI</h1>
+    <p>多模型 AI 个人桌面助手</p>
+  </div>
+  <div class="landing-buttons">
+    <button class="landing-btn landing-btn-secondary" onclick="openSettings()">⚙️ 设置</button>
+    <button class="landing-btn landing-btn-primary" onclick="enterApp()">🚀 开始体验</button>
+    <button class="landing-btn landing-btn-secondary" onclick="openContact()">💬 联系我们</button>
+  </div>
+</div>
+
+<!-- ===== App Container ===== -->
+<div class="app-container" id="appContainer" style="display:none;">
+  <!-- ===== Sidebar ===== -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <img src="/static/icon.jpg" class="logo-img" alt="logo">
+      <h1>SermesAI</h1>
+      <span class="model-badge" id="headerModelBadge">多模型</span>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" id="tabChat" onclick="switchTab('chat')">💬 对话</button>
+      <button class="tab-btn" id="tabImage" onclick="switchTab('image')">🎨 生图</button>
+      <button class="tab-btn" id="tabParallel" onclick="switchTab('parallel')">🧠 并行</button>
+      <button class="tab-btn" id="tabWorkflow" onclick="switchTab('workflow')">🔧 工作流</button>
+    </div>
+
+    <div id="chatSidebarContent">
+      <button class="new-chat-btn" onclick="newChat()"><span>+</span> 新对话</button>
+      <div class="search-box">
+        <span class="icon">🔍</span>
+        <input type="text" placeholder="搜索对话..." oninput="filterConversations(this.value)" id="searchInput">
+      </div>
+      <div class="conv-list" id="convList"></div>
+    </div>
+
+    <div class="sidebar-footer">
+      <button class="setting-item" onclick="openSettings()"><span class="icon">⚙️</span> 设置</button>
+      <button class="setting-item" onclick="openSkillsManager()"><span class="icon">⚡</span> 技能管理</button>
+      <button class="setting-item" onclick="openSkillStore()"><span class="icon">🏪</span> 技能商店</button>
+      <button class="setting-item" onclick="openConvDir()"><span class="icon">📁</span> 对话目录</button>
+      <button class="setting-item" onclick="showAbout()"><span class="icon">ℹ️</span> 关于</button>
+    </div>
+  </aside>
+
+  <!-- ===== Main Area ===== -->
+  <div class="sidebar-scrim" id="sidebarScrim" onclick="toggleSidebar(false)"></div>
+  <main class="main-area">
+    <!-- Chat Header -->
+    <div class="chat-header" id="chatHeader">
+      <button class="mobile-menu-btn" onclick="toggleSidebar()" aria-label="打开侧栏">☰</button>
+      <span class="current-title" id="currentTitle">新对话</span>
+      <select class="model-selector" id="modelSelector" onchange="switchModel(this.value)">
+      </select>
+    </div>
+
+    <!-- Chat Messages -->
+    <div class="messages-container" id="messagesContainer">
+      <div class="welcome-screen" id="welcomeScreen">
+        <img src="/static/icon.jpg" class="welcome-icon" alt="logo">
+        <h2>SermesAI Desktop</h2>
+        <p>基于多模型 AI 的个人桌面助手，支持对话、图片生成、文件操作与命令执行。</p>
+        <div class="shortcuts">
+          <div class="shortcut-chip" onclick="quickChat('用Python写一个快速排序')">🔧 写代码</div>
+          <div class="shortcut-chip" onclick="quickChat('解释一下什么是递归')">📖 学知识</div>
+          <div class="shortcut-chip" onclick="quickChat('帮我写一首关于秋天的诗')">🎨 写文章</div>
+          <div class="shortcut-chip" onclick="quickChat('列出我的桌面文件')">📂 文件操作</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Context Compression Bar -->
+    <div class="compress-bar" id="compressBar">
+      <span>📊 上下文已达 <strong id="contextSizeDisplay">0</strong>KB，建议压缩以保持对话质量</span>
+      <button class="compress-btn" onclick="compressContext()">⚡ 压缩上下文</button>
+    </div>
+
+    <!-- Image Generation Area -->
+    <div class="image-gen-area" id="imageGenArea">
+      <div class="image-gen-input">
+        <input type="text" id="imagePrompt" placeholder="描述你想生成的图片..." onkeydown="if(event.key==='Enter'&&!event.shiftKey){generateImage();}">
+        <button id="genImageBtn" onclick="generateImage()">🎨 生成</button>
+      </div>
+      <!-- Image Upload (图生图) -->
+      <div class="image-upload-row">
+        <div class="upload-box" id="uploadBox" onclick="document.getElementById('imageInput').click()">
+          <input type="file" id="imageInput" accept="image/*" hidden onchange="handleImageUpload(this)">
+          <div class="upload-placeholder" id="uploadPlaceholder">
+            <span class="upload-icon">🖼️</span>
+            <span>点击上传原图（图生图）</span>
+          </div>
+          <div class="upload-preview" id="uploadPreview" style="display:none">
+            <img id="previewImage" src="" alt="preview">
+            <button type="button" class="upload-clear" onclick="event.stopPropagation(); clearUploadedImage()">✕</button>
+          </div>
+        </div>
+        <div class="upload-label" id="uploadModeLabel">当前模式: 文生图</div>
+      </div>
+      <div class="image-gen-options">
+        <select id="imageSize">
+          <option value="1024x1024">1024×1024</option>
+          <option value="1024x1792">1024×1792 (竖图)</option>
+          <option value="1792x1024">1792×1024 (横图)</option>
+        </select>
+        <span style="color:var(--text-muted);font-size:12px;align-self:center;">模型: gpt-image-2</span>
+        <button class="image-history-btn" onclick="toggleImageHistory()" style="margin-left:auto;" title="查看生图历史">📚 生图历史</button>
+      </div>
+      <div class="image-grid" id="imageGrid"></div>
+
+      <!-- Image History Panel -->
+      <div class="image-history-panel" id="imageHistoryPanel" style="display:none;">
+        <div class="image-history-header">
+          <h3>📚 生图历史</h3>
+          <div class="image-history-actions">
+            <button class="image-history-btn" onclick="refreshImageHistory()">🔄 刷新</button>
+            <button class="image-history-btn danger" onclick="clearAllImageHistory()">🗑️ 清空</button>
+            <button class="image-history-btn" onclick="toggleImageHistory()">✕ 关闭</button>
+          </div>
+        </div>
+        <div id="historyGridContainer"></div>
+      </div>
+    </div>
+
+    <!-- ===== Parallel Multi-Model Area ===== -->
+    <div class="parallel-area" id="parallelArea" style="display:none;">
+      <div style="padding:28px clamp(24px,5vw,70px);overflow-y:auto;height:100%;">
+        <!-- Header -->
+        <div style="text-align:center;margin-bottom:28px;">
+          <div style="font-size:42px;margin-bottom:8px;">🧠</div>
+          <h2 style="font-size:22px;font-weight:700;color:var(--text-primary);margin:0 0 4px;">并行多模型处理</h2>
+          <p style="font-size:13px;color:var(--text-muted);margin:0;">主大脑分配任务 → 4个模型并行执行 → 主大脑整合结果</p>
+        </div>
+
+        <!-- Task Input -->
+        <div style="max-width:960px;margin:0 auto;">
+          <div class="form-group">
+            <label style="font-size:13px;color:var(--text-secondary);margin-bottom:8px;display:block;">📋 输入任务</label>
+            <textarea id="parallelTaskInput" rows="3" placeholder="输入你想让多个模型并行处理的任务，例如：帮我设计一个个人博客系统，包含前端、后端、数据库和部署方案..."
+              style="width:100%;padding:12px 16px;background:var(--bg-input);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text-primary);font-size:14px;outline:none;resize:vertical;font-family:inherit;"
+              onkeydown="if(event.key==='Enter'&&event.ctrlKey){startParallelTask()}"></textarea>
+            <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">Ctrl+Enter 快速发送</div>
+          </div>
+
+          <!-- Worker Count Selector -->
+          <div style="display:flex;align-items:center;gap:16px;margin-bottom:16px;padding:12px 16px;background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-sm);flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:10px;flex:1;min-width:200px;">
+              <span style="font-size:13px;color:var(--text-secondary);white-space:nowrap;">🧠 并行模型数:</span>
+              <input type="range" id="workerCountSlider" min="2" max="10" value="4" step="1"
+                oninput="updateWorkerCount(this.value)"
+                style="flex:1;max-width:200px;accent-color:var(--accent);height:6px;cursor:pointer;">
+              <span id="workerCountDisplay" style="font-size:14px;font-weight:700;color:var(--accent);min-width:24px;text-align:center;">4</span>
+            </div>
+            <div style="display:flex;gap:8px;font-size:11px;color:var(--text-muted);">
+              <span>2</span>
+              <span style="flex:1;text-align:center;">—</span>
+              <span>10</span>
+            </div>
+          </div>
+
+          <!-- Model Selectors (动态生成) -->
+          <div id="parallelModelSelectors" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-bottom:16px;">
+            <!-- 由 JS 动态填充 -->
+          </div>
+
+          <!-- Start Button -->
+          <button id="parallelStartBtn" onclick="startParallelTask()" style="width:100%;padding:12px 24px;background:linear-gradient(135deg,var(--accent),#7c3aed);color:white;border:none;border-radius:var(--radius-sm);font-size:15px;font-weight:600;cursor:pointer;transition:all 0.2s ease;display:flex;align-items:center;justify-content:center;gap:8px;"
+            onmouseover="this.style.transform='translateY(-1px)';this.style.boxShadow='0 8px 24px rgba(139,124,255,0.35)';" onmouseout="this.style.transform='';this.style.boxShadow='';">🚀 开始并行处理</button>
+
+          <!-- Status Bar -->
+          <div id="parallelStatusBar" style="display:none;margin-top:10px;padding:10px 14px;background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:var(--radius-sm);font-size:13px;color:var(--text-secondary);">
+            <span id="parallelStatusText">准备就绪</span>
+          </div>
+        </div>
+
+        <!-- ===== Progress Area ===== -->
+        <div id="parallelProgressArea" style="max-width:960px;margin:20px auto 0;display:none;">
+
+          <!-- Phase 1: Master Analysis -->
+          <div id="parallelPhaseAnalysis" style="margin-bottom:16px;border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;background:var(--bg-card);">
+            <div style="padding:12px 16px;background:rgba(139,124,255,0.08);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;">
+              <span id="analysisIcon" style="font-size:16px;">🔍</span>
+              <span style="font-size:13px;font-weight:600;color:var(--text-primary);">主大脑分析</span>
+              <span id="analysisStatus" style="font-size:11px;color:var(--text-muted);margin-left:auto;">等待中</span>
+            </div>
+            <div id="parallelAnalysisContent" style="padding:14px 16px;font-size:13px;color:var(--text-secondary);line-height:1.6;display:none;"></div>
+          </div>
+
+          <!-- Phase 2: Worker Panels (动态生成) -->
+          <div id="parallelPhaseWorkers" style="margin-bottom:16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px;">
+            <!-- 由 JS 动态填充 -->
+          </div>
+
+          <!-- Phase 3: Master Synthesis -->
+          <div id="parallelPhaseSynthesis" style="margin-bottom:16px;border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;background:var(--bg-card);">
+            <div style="padding:12px 16px;background:rgba(139,124,255,0.08);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;">
+              <span id="synthesisIcon" style="font-size:16px;">⏳</span>
+              <span style="font-size:13px;font-weight:600;color:var(--text-primary);">主大脑整合结果</span>
+              <span id="synthesisStatus" style="font-size:11px;color:var(--text-muted);margin-left:auto;">等待中</span>
+            </div>
+            <div id="parallelSynthesisContent" style="padding:14px 16px;font-size:13px;color:var(--text-secondary);line-height:1.6;display:none;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== 工作流标签页 ===== -->
+    <div class="workflow-area" id="workflowArea" style="display:none;">
+      <div style="max-width:960px;margin:0 auto;padding:20px;">
+        <h2 style="margin:0 0 6px;font-size:18px;font-weight:700;">🔧 多AI工作流</h2>
+        <p style="margin:0 0 12px;font-size:12px;color:var(--text-muted);">👑 领导规划 → 👷 员工执行(带重试) → 📋 汇报总结 · 人可随时介入</p>
+
+        <!-- 标签切换栏 -->
+        <div style="display:flex;gap:8px;margin-bottom:12px;">
+          <button id="wfNewTabBtn" onclick="switchWorkflowTab('new')" style="flex:1;padding:10px;border:2px solid var(--accent);border-radius:var(--radius-sm);background:var(--accent);color:white;font-size:14px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:all 0.2s;">
+            🔧 新建工作流
+          </button>
+          <button id="wfHistoryTabBtn" onclick="switchWorkflowTab('history')" style="flex:1;padding:10px;border:2px solid var(--border);border-radius:var(--radius-sm);background:var(--bg-card);color:var(--text-secondary);font-size:14px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:all 0.2s;">
+            📜 历史记录
+          </button>
+        </div>
+
+        <!-- 新建工作流配置区 -->
+        <div id="workflowNewPanel" style="display:block;">
+          <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:16px;">
+            <textarea id="workflowTaskInput" rows="3" placeholder="输入你想让工作流完成的任务，例如：帮我写一个个人博客网站的HTML文件..."
+              style="width:100%;padding:10px 12px;background:var(--bg-input);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text-primary);font-size:13px;resize:vertical;outline:none;box-sizing:border-box;"></textarea>
+
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin:12px 0;">
+              <div id="workflowModelSelectors">
+                <div style="color:var(--text-muted);padding:10px;font-size:12px;">加载模型中...</div>
+              </div>
+            </div>
+
+            <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:12px;padding:10px 14px;background:var(--bg-input);border-radius:var(--radius-sm);">
+              <div style="display:flex;align-items:center;gap:8px;flex:1;">
+                <span style="font-size:14px;font-weight:600;color:var(--text-primary);">🔄 动态轮次</span>
+                <span style="font-size:11px;color:var(--text-muted);">自动执行直到任务完成+验证通过</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span style="font-size:11px;color:var(--text-muted);">🔒 无上限</span>
+                <span style="font-size:11px;color:var(--text-muted);">|</span>
+                <span style="font-size:11px;color:var(--text-muted);">✅ 最终验证</span>
+              </div>
+            </div>
+
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button id="workflowStartBtn" onclick="startWorkflow()" style="flex:1;padding:12px 24px;background:linear-gradient(135deg,var(--accent),#7c3aed);color:white;border:none;border-radius:var(--radius-sm);font-size:15px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;min-width:120px;">
+                🚀 开始
+              </button>
+              <button id="workflowPauseBtn" onclick="pauseWorkflow()" style="display:none;padding:12px 20px;background:#f59e0b;color:white;border:none;border-radius:var(--radius-sm);font-size:14px;font-weight:600;cursor:pointer;align-items:center;justify-content:center;gap:6px;">
+                ⏸️ 暂停
+              </button>
+              <button id="workflowResumeBtn" onclick="resumeWorkflow()" style="display:none;padding:12px 20px;background:#22c55e;color:white;border:none;border-radius:var(--radius-sm);font-size:14px;font-weight:600;cursor:pointer;align-items:center;justify-content:center;gap:6px;">
+                ▶️ 恢复
+              </button>
+              <button id="workflowStopBtn" onclick="stopWorkflow()" style="display:none;padding:12px 20px;background:#ef4444;color:white;border:none;border-radius:var(--radius-sm);font-size:14px;font-weight:600;cursor:pointer;align-items:center;justify-content:center;gap:6px;min-width:100px;">
+                ⏹️ 停止
+              </button>
+            </div>
+            <div id="workflowStatusBar" style="display:none;margin-top:10px;padding:10px 14px;background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:var(--radius-sm);font-size:13px;color:var(--text-secondary);">
+              <span id="workflowStatusText">准备就绪</span>
+            </div>
+            <!-- 人介入区 -->
+            <div id="workflowInterventionArea" style="display:none;margin-top:10px;padding:10px 14px;background:var(--bg-card);border:1px solid var(--accent);border-radius:var(--radius-sm);">
+              <div style="display:flex;gap:8px;align-items:center;">
+                <span style="font-size:13px;font-weight:600;color:var(--accent);white-space:nowrap;">🫵 介入</span>
+                <input id="workflowInterventionInput" type="text" placeholder="输入指令给AI团队（如：注意格式、改用中文）" style="flex:1;padding:8px 10px;background:var(--bg-input);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text-primary);font-size:12px;outline:none;">
+                <button onclick="sendWorkflowIntervention()" style="padding:8px 16px;background:var(--accent);color:white;border:none;border-radius:var(--radius-sm);font-size:12px;font-weight:600;cursor:pointer;">发送</button>
+              </div>
+              <div id="workflowInterventionHistory" style="margin-top:6px;font-size:11px;color:var(--text-muted);max-height:60px;overflow-y:auto;"></div>
+            </div>
+          </div>
+
+          <!-- 进度展示区 -->
+          <div id="workflowProgressArea" style="display:none;">
+            <!-- 轮次卡片 -->
+            <div id="workflowRoundsContainer"></div>
+            <!-- 审查卡片 -->
+            <div id="workflowReviewCard" style="display:none;margin-top:12px;border:1px solid var(--accent);border-radius:var(--radius);overflow:hidden;background:var(--bg-card);">
+              <div style="padding:10px 14px;background:var(--accent);color:white;font-size:12px;font-weight:600;">📋 领导审查意见</div>
+              <div id="workflowReviewContent" style="padding:12px 14px;font-size:12px;color:var(--text-secondary);line-height:1.6;"></div>
+            </div>
+            <!-- 报告卡片 -->
+            <div id="workflowReportCard" style="display:none;margin-top:12px;border:1px solid #22c55e;border-radius:var(--radius);overflow:hidden;background:var(--bg-card);">
+              <div style="padding:10px 14px;background:#22c55e;color:white;font-size:12px;font-weight:600;">📝 汇报总结</div>
+              <div id="workflowReportContent" style="padding:12px 14px;font-size:12px;color:var(--text-secondary);line-height:1.6;max-height:400px;overflow-y:auto;"></div>
+            </div>
+            <!-- 最终输出 -->
+            <div id="workflowFinalOutput" style="display:none;margin-top:16px;border:1px solid var(--accent);border-radius:var(--radius);overflow:hidden;background:var(--bg-card);">
+              <div style="padding:12px 16px;background:var(--accent);color:white;font-size:13px;font-weight:600;">📁 最终输出</div>
+              <div id="workflowFinalContent" style="padding:14px 16px;font-size:12px;color:var(--text-secondary);line-height:1.6;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 历史记录面板 -->
+        <div id="workflowHistoryPanel" style="display:none;">
+          <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;">
+            <div style="padding:12px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;">
+              <span style="font-size:14px;font-weight:600;">📜 工作流历史记录</span>
+              <div style="display:flex;gap:6px;">
+                <button id="wfHistoryRefreshBtn" onclick="loadWorkflowHistory()" style="padding:6px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg-input);color:var(--text-secondary);font-size:11px;cursor:pointer;">🔄 刷新</button>
+                <button onclick="if(confirm('确定清空所有历史记录？')){clearWorkflowHistory()}" style="padding:6px 12px;border:1px solid #ef4444;border-radius:var(--radius-sm);background:transparent;color:#ef4444;font-size:11px;cursor:pointer;">🗑️ 清空</button>
+              </div>
+            </div>
+            <div id="workflowHistoryList" style="max-height:600px;overflow-y:auto;">
+              <div style="padding:20px;text-align:center;color:var(--text-muted);font-size:13px;">加载中...</div>
+            </div>
+          </div>
+          <!-- 历史详情（点击后显示） -->
+          <div id="workflowHistoryDetail" style="display:none;margin-top:12px;background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;">
+            <div style="padding:10px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;">
+              <span id="wfHistoryDetailTitle" style="font-size:14px;font-weight:600;">📄 详情</span>
+              <button onclick="closeWorkflowHistoryDetail()" style="padding:4px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg-input);color:var(--text-secondary);font-size:11px;cursor:pointer;">✕ 关闭</button>
+            </div>
+            <div id="wfHistoryDetailContent" style="padding:14px 16px;max-height:500px;overflow-y:auto;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Image Preview Modal -->
+    <div class="modal-overlay img-preview-modal" id="imagePreviewModal" onclick="closeImagePreview(event)">
+      <div class="modal">
+        <div class="modal-header">
+          <h2 id="previewModalTitle">查看图片</h2>
+          <button class="modal-close" onclick="closeImagePreview()">&times;</button>
+        </div>
+        <div class="modal-body">
+          <img id="previewModalImage" src="" alt="preview">
+          <div class="preview-details" id="previewDetails">
+            <div class="detail-row"><span class="detail-label">提示词</span><span class="detail-value" id="previewPrompt"></span></div>
+            <div class="detail-row"><span class="detail-label">尺寸</span><span class="detail-value" id="previewSize"></span></div>
+            <div class="detail-row"><span class="detail-label">模型</span><span class="detail-value" id="previewModel"></span></div>
+            <div class="detail-row"><span class="detail-label">时间</span><span class="detail-value" id="previewTime"></span></div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <a id="previewDownloadBtn" class="btn btn-primary" download>📥 下载原图</a>
+          <button class="btn btn-secondary" onclick="closeImagePreview()">关闭</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Input -->
+    <div class="input-area" id="chatInputArea">
+      <div class="input-toolbar">
+        <div class="agent-toggle" id="agentToggle" onclick="toggleAgentMode()">
+          <span>🤖</span>
+          <div class="toggle-switch" id="agentSwitch">
+            <div class="toggle-knob"></div>
+          </div>
+          <span style="font-size:11px;">Agent</span>
+        </div>
+        <div class="agent-toggle" id="thinkingToggle" onclick="toggleThinking()" style="margin-left:4px;">
+          <span>🧠</span>
+          <div class="toggle-switch" id="thinkingSwitch">
+            <div class="toggle-knob"></div>
+          </div>
+          <span style="font-size:11px;" id="thinkingLabel">思考过程</span>
+        </div>
+      </div>
+      <div class="chat-image-preview" id="chatImagePreview"></div>
+      <div class="input-wrapper">
+        <input type="file" id="chatImageInput" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden onchange="handleChatImages(this.files)">
+        <button class="attach-btn" type="button" onclick="document.getElementById('chatImageInput').click()" title="上传图片识图" aria-label="上传图片">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+        </button>
+        <textarea id="chatInput" rows="1" placeholder="输入消息，或上传图片让 AI 识别..."
+          onkeydown="handleKeyDown(event)" oninput="autoResize(this)"></textarea>
+        <button class="send-btn" id="sendBtn" onclick="sendMessage()">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="22" y1="2" x2="11" y2="13"></line>
+            <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+          </svg>
+        </button>
+      </div>
+      <div class="input-info">
+        <span id="inputModelInfo">模型: gpt-5.6-sol</span>
+        <span>Enter 发送 · Shift+Enter 换行</span>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- ===== Settings Modal ===== -->
+<div class="modal-overlay" id="settingsModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>⚙️ 设置</h2>
+      <button class="modal-close" onclick="closeSettings()">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label>对话模型</label>
+        <select id="settingsModel">
+          <option value="gpt-5.6-sol">GPT-5.6-Sol</option>
+          <option value="gpt-5.6-terra">GPT-5.6-Terra</option>
+          <option value="claude-opus-4-8">Claude Opus 4.8</option>
+          <option value="claude-opus-4-8-thinking">Claude Opus 4.8 (思考)</option>
+          <option value="claude-opus-4-7">Claude Opus 4.7</option>
+          <option value="claude-opus-4-7-thinking">Claude Opus 4.7 (思考)</option>
+          <option value="claude-opus-4-6">Claude Opus 4.6</option>
+          <option value="claude-opus-4-6-thinking">Claude Opus 4.6 (思考)</option>
+          <option value="deepseek-v4-pro">DeepSeek V4 Pro</option>
+          <option value="deepseek-v4-flash">DeepSeek V4 Flash</option>
+          <option value="qwen3.7-plus">Qwen 3.7 Plus</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>图片模型</label>
+        <input type="text" id="settingsImageModel" value="gpt-image-2" readonly>
+        <div class="hint">使用独立密钥，支持文生图和图生图</div>
+      </div>
+      <div class="form-group">
+        <label>🤖 Agent 模式</label>
+        <div class="toggle-row">
+          <div class="toggle-switch-big" id="settingsAgentToggle" onclick="this.classList.toggle('active')">
+            <div class="knob"></div>
+          </div>
+          <div>
+            <div class="toggle-label" id="settingsAgentLabel">关闭</div>
+            <div class="toggle-desc">开启后 AI 可操作电脑、读写文件、执行命令</div>
+          </div>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>温度 (Temperature)</label>
+        <input type="range" id="settingsTemperature" min="0" max="2" step="0.1" value="0.7" oninput="document.getElementById('tempValue').textContent = this.value">
+        <div class="hint">当前: <span id="tempValue">0.7</span> (较低=更精确, 较高=更有创意)</div>
+      </div>
+      <div class="form-group">
+        <label>Max Tokens</label>
+        <input type="number" id="settingsMaxTokens" value="4096" min="256" max="32768">
+      </div>
+      <div class="form-group">
+        <label>对话 API 密钥</label>
+        <div class="api-key-display" id="apiKeyDisplay">sk-****...****</div>
+      </div>
+      <div class="form-group">
+        <label>图片 API 密钥</label>
+        <div class="api-key-display" id="imageApiKeyDisplay">sk-****...****</div>
+      </div>
+      <div class="form-group">
+        <label>API 地址</label>
+        <input type="text" id="settingsBaseUrl" value="https://api.weelinking.com/v1" readonly>
+      </div>
+      <div class="form-group">
+        <label>对话文档目录</label>
+        <input type="text" id="settingsConvDir" readonly>
+        <div class="hint">每个对话自动保存为 Markdown 文档</div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeSettings()">取消</button>
+      <button class="btn btn-primary" onclick="saveSettings()">保存设置</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Skills Manager Modal ===== -->
+<div class="modal-overlay" id="skillsModal">
+  <div class="modal" style="width:620px;">
+    <div class="modal-header">
+      <h2>⚡ 技能管理</h2>
+      <button class="modal-close" onclick="closeSkillsManager()">×</button>
+    </div>
+    <div class="modal-body" id="skillsModalBody">
+      <div style="text-align:center;padding:30px;color:var(--text-muted);">加载中...</div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeSkillsManager()">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Skill Store Modal ===== -->
+<div class="modal-overlay" id="skillStoreModal">
+  <div class="modal" style="width:720px;max-height:90vh;">
+    <div class="modal-header">
+      <h2>🏪 技能商店</h2>
+      <button class="modal-close" onclick="closeSkillStore()">×</button>
+    </div>
+    <div class="modal-body" id="skillStoreBody">
+      <div style="text-align:center;padding:30px;color:var(--text-muted);">加载中...</div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeSkillStore()">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Contact Modal ===== -->
+<div class="modal-overlay" id="contactModal">
+  <div class="modal" style="width:400px;">
+    <div class="modal-header">
+      <h2>💬 联系我们</h2>
+      <button class="modal-close" onclick="closeContact()">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="contact-qr">
+        <img src="/static/wechat-qr.png" alt="微信二维码">
+        <p>📱 扫码加微信</p>
+        <div class="hint">添加好友请备注 "SermesAI"</div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-primary" onclick="closeContact()">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== About Modal ===== -->
+<div class="modal-overlay" id="aboutModal" onclick="if(event.target===this)closeAbout()">
+  <div class="modal about-modal">
+    <div class="modal-header">
+      <h2>✨ 关于 SermesAI</h2>
+      <button class="modal-close" onclick="closeAbout()">×</button>
+    </div>
+    <div class="modal-body">
+      <!-- Hero -->
+      <div class="about-hero">
+        <div class="about-hero-icon">🧠</div>
+        <h1 class="about-hero-title">SermesAI</h1>
+        <p class="about-hero-subtitle">多模型 AI 个人桌面助手</p>
+        <div class="about-version">v2.0 · Hermes 风格</div>
+      </div>
+
+      <!-- Story -->
+      <div class="about-section">
+        <h3>📖 诞生故事</h3>
+        <div class="about-story">
+          <p>2026 年的夏天，一位开发者每天都在不同的 AI 模型之间来回切换——写代码用 GPT，聊创意用 Claude，查资料用 DeepSeek，生成图片又要换另一个工具。桌面上的标签页越开越多，思路却越来越散。</p>
+          <p>"为什么没有一个工具，能把所有 AI 的能力整合在一起？"</p>
+          <p>SermesAI 因此诞生。它的名字源于拉丁语 <strong>"Sermes"</strong>（思想的联结），寓意将多种智能无缝编织成一张协作之网。不再让模型割裂你的工作流，而是让 AI 围绕你、服务你。</p>
+          <p>从最初的一个简单对话界面，到加入 Agent 技能系统、图片生成、记忆持久化、上下文压缩……SermesAI 逐渐成长为一个真正能帮你干活的桌面助手。</p>
+        </div>
+      </div>
+
+      <!-- Features -->
+      <div class="about-section">
+        <h3>🚀 核心能力</h3>
+        <div class="about-features">
+          <div class="about-feature">
+            <span class="about-feature-icon">💬</span>
+            <div>
+              <strong>多模型对话</strong>
+              <p>GPT-5.6-Sol · Claude Opus 4.8 · DeepSeek V4 · Qwen 3.7，一个界面随意切换</p>
+            </div>
+          </div>
+          <div class="about-feature">
+            <span class="about-feature-icon">🤖</span>
+            <div>
+              <strong>Agent 智能体</strong>
+              <p>Plan → Act → Observe 循环，自主完成文件操作、命令执行、代码编写等复杂任务</p>
+            </div>
+          </div>
+          <div class="about-feature">
+            <span class="about-feature-icon">🎨</span>
+            <div>
+              <strong>AI 生图</strong>
+              <p>文生图 + 图生图，支持多尺寸，自动保存历史，随时回顾灵感</p>
+            </div>
+          </div>
+          <div class="about-feature">
+            <span class="about-feature-icon">⚡</span>
+            <div>
+              <strong>技能系统</strong>
+              <p>内置 20+ 实用技能，从代码审查到 SEO 优化，即装即用，越用越聪明</p>
+            </div>
+          </div>
+          <div class="about-feature">
+            <span class="about-feature-icon">🧠</span>
+            <div>
+              <strong>持久记忆</strong>
+              <p>Hermes 风格记忆系统，记住你的偏好和工作习惯，每次对话都更懂你</p>
+            </div>
+          </div>
+          <div class="about-feature">
+            <span class="about-feature-icon">📁</span>
+            <div>
+              <strong>文件操作 + 命令执行</strong>
+              <p>直接操控本地文件系统，运行 Shell 命令，让 AI 真正帮你干活</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tech Stack -->
+      <div class="about-section">
+        <h3>🛠️ 技术栈</h3>
+        <div class="about-techs">
+          <span class="about-tech">Python Flask</span>
+          <span class="about-tech">OpenAI API</span>
+          <span class="about-tech">Hermes Agent</span>
+          <span class="about-tech">Server-Sent Events</span>
+          <span class="about-tech">Flask-CORS</span>
+        </div>
+      </div>
+
+      <!-- Footer -->
+      <div class="about-footer">
+        <p>Made with ❤️ by <strong>Dianyixia</strong></p>
+        <p class="about-footer-sub">© 2026 SermesAI · 让思想自由联结</p>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-primary" onclick="closeAbout()">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Toast ===== -->
+<div class="toast" id="toast"></div>
+
+<script>
+  // ============================================================
+  // State
+  // ============================================================
+  const state = {
+    conversations: [],
+    currentConvId: null,
+    messages: [],
+    isStreaming: false,
+    model: 'gpt-5.6-sol',
+    temperature: 0.7,
+    maxTokens: 4096,
+    systemPrompt: '',
+    currentTab: 'chat',
+    agentMode: false,
+    showThinking: false,
+    thinkingLog: [],
+    pendingImages: [],
+  };
+
+  // ============================================================
+  // API
+  // ============================================================
+  async function apiGet(url) { const r = await fetch(url); return r.json(); }
+  async function apiPost(url, data) { return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }); }
+  async function apiPut(url, data) { const r = await fetch(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }); return r.json(); }
+  async function apiDelete(url) { const r = await fetch(url, { method: 'DELETE' }); return r.json(); }
+
+  function showToast(msg, type = 'success') {
+    const t = document.getElementById('toast');
+    t.textContent = msg; t.className = 'toast ' + type + ' show';
+    setTimeout(() => { t.className = 'toast'; }, 2500);
+  }
+
+  // ============================================================
+  // Tab Switching
+  // ============================================================
+  function switchTab(tab) {
+    state.currentTab = tab;
+    document.getElementById('tabChat').className = 'tab-btn' + (tab === 'chat' ? ' active' : '');
+    document.getElementById('tabImage').className = 'tab-btn' + (tab === 'image' ? ' active' : '');
+    document.getElementById('tabParallel').className = 'tab-btn' + (tab === 'parallel' ? ' active' : '');
+    document.getElementById('tabWorkflow').className = 'tab-btn' + (tab === 'workflow' ? ' active' : '');
+
+    // Hide all tab content areas first
+    document.getElementById('chatSidebarContent').style.display = 'none';
+    document.getElementById('chatHeader').style.display = 'none';
+    document.getElementById('messagesContainer').style.display = 'none';
+    document.getElementById('chatInputArea').style.display = 'none';
+    document.getElementById('imageGenArea').classList.remove('active');
+    document.getElementById('parallelArea').style.display = 'none';
+    document.getElementById('workflowArea').style.display = 'none';
+
+    if (tab === 'chat') {
+      document.getElementById('chatSidebarContent').style.display = '';
+      document.getElementById('chatHeader').style.display = '';
+      document.getElementById('messagesContainer').style.display = '';
+      document.getElementById('chatInputArea').style.display = '';
+    } else if (tab === 'image') {
+      document.getElementById('imageGenArea').classList.add('active');
+      document.getElementById('imagePrompt').focus();
+    } else if (tab === 'parallel') {
+      document.getElementById('parallelArea').style.display = '';
+      initParallelTab();
+      document.getElementById('parallelTaskInput').focus();
+    } else if (tab === 'workflow') {
+      document.getElementById('workflowArea').style.display = '';
+      initWorkflowTab();
+      document.getElementById('workflowTaskInput').focus();
+    }
+  }
+
+  // ============================================================
+  // Agent Mode
+  // ============================================================
+  function toggleAgentMode() {
+    state.agentMode = !state.agentMode;
+    updateAgentUI();
+    showToast(state.agentMode ? 'Agent 模式已开启 - AI 可操作电脑' : 'Agent 模式已关闭', 'success');
+  }
+
+  function updateAgentUI() {
+    const toggle = document.getElementById('agentToggle');
+    const sw = document.getElementById('agentSwitch');
+    if (state.agentMode) {
+      toggle.classList.add('active');
+      sw.classList.add('active');
+    } else {
+      toggle.classList.remove('active');
+      sw.classList.remove('active');
+    }
+  }
+
+  // ============================================================
+  // Image Upload (图生图)
+  // ============================================================
+  let uploadedImageData = null;
+
+  function handleImageUpload(input) {
+    const file = input.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      uploadedImageData = e.target.result;
+      document.getElementById('previewImage').src = uploadedImageData;
+      document.getElementById('uploadPreview').style.display = 'block';
+      document.getElementById('uploadPlaceholder').style.display = 'none';
+      document.getElementById('uploadBox').classList.add('has-image');
+      document.getElementById('uploadModeLabel').textContent = '当前模式: 图生图 (基于上传图片生成)';
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function clearUploadedImage() {
+    uploadedImageData = null;
+    document.getElementById('imageInput').value = '';
+    document.getElementById('uploadPreview').style.display = 'none';
+    document.getElementById('uploadPlaceholder').style.display = 'flex';
+    document.getElementById('uploadBox').classList.remove('has-image');
+    document.getElementById('uploadModeLabel').textContent = '当前模式: 文生图';
+  }
+
+  // ============================================================
+  // Conversations
+  // ============================================================
+  async function loadConversations() {
+    try { const d = await apiGet('/api/conversations'); state.conversations = d.conversations || []; renderConversations(); } catch(e) {}
+  }
+
+  function renderConversations(filter = '') {
+    const list = document.getElementById('convList');
+    let html = '';
+    for (const c of state.conversations) {
+      const title = c.title || '新对话';
+      if (filter && !title.toLowerCase().includes(filter.toLowerCase())) continue;
+      const created = c.created ? c.created.slice(0, 16) : '';
+      const activeClass = c.id === state.currentConvId ? 'active' : '';
+      html += `<div class="conv-item ${activeClass}" onclick="switchConversation(${c.id})">
+        <span class="conv-icon">💬</span>
+        <div class="conv-info"><div class="conv-title">${escHtml(title)}</div><div class="conv-meta">${created} · ${c.msg_count||0} 轮</div></div>
+        <button class="conv-delete" onclick="event.stopPropagation(); deleteConversation(${c.id})" title="删除">×</button>
+      </div>`;
+    }
+    list.innerHTML = html || '<div style="text-align:center;padding:30px;color:var(--text-muted);font-size:13px;">暂无对话</div>';
+  }
+
+  function filterConversations(q) { renderConversations(q); }
+
+  async function switchConversation(id) {
+    try {
+      const d = await apiGet('/api/conversations/' + id);
+      if (d.messages) {
+        state.currentConvId = id; state.messages = d.messages;
+        state.model = d.model || state.model;
+        document.getElementById('modelSelector').value = state.model;
+        switchTab('chat');
+        document.getElementById('currentTitle').textContent = d.title || '对话';
+        renderMessages(); renderConversations();
+        updateContextSize();
+      }
+    } catch(e) { showToast('加载失败', 'error'); }
+  }
+
+  function newChat() {
+    state.currentConvId = null; state.messages = [];
+    document.getElementById('currentTitle').textContent = '新对话';
+    switchTab('chat'); renderMessages(true); renderConversations();
+    document.getElementById('chatInput').focus();
+  }
+
+  async function deleteConversation(id) {
+    if (!confirm('确定删除此对话？')) return;
+    try { await apiDelete('/api/conversations/' + id); if (state.currentConvId === id) newChat(); loadConversations(); showToast('已删除'); } catch(e) { showToast('删除失败', 'error'); }
+  }
+
+  // ============================================================
+  // Messages
+  // ============================================================
+  function renderMessages(showWelcome = false) {
+    const container = document.getElementById('messagesContainer');
+    const welcome = document.getElementById('welcomeScreen');
+    if (showWelcome || state.messages.length === 0) {
+      container.innerHTML = ''; container.appendChild(welcome.cloneNode(true));
+      container.querySelector('#welcomeScreen').style.display = 'flex';
+      return;
+    }
+    container.innerHTML = '';
+    const wel = document.getElementById('welcomeScreen'); if (wel) wel.style.display = 'none';
+    for (const msg of state.messages) { if (msg.role === 'system') continue; appendMessage(msg.role, msg.content, false); }
+    container.scrollTop = container.scrollHeight;
+  }
+
+  function appendMessage(role, content, scroll = true) {
+    const container = document.getElementById('messagesContainer');
+    const welcome = document.getElementById('welcomeScreen');
+    if (welcome && welcome.style.display !== 'none') { welcome.style.display = 'none'; container.innerHTML = ''; }
+    const div = document.createElement('div');
+    div.className = 'message ' + role;
+    const avatarHtml = role === 'assistant' ? '<img src="/static/icon.jpg" alt="AI">' : (role === 'user' ? '👤' : '🤖');
+    div.innerHTML = `<div class="avatar">${avatarHtml}</div><div class="bubble">${formatContent(content)}</div>`;
+    container.appendChild(div);
+    if (scroll) container.scrollTop = container.scrollHeight;
+    return div;
+  }
+
+  function updateLastMessage(content) {
+    const container = document.getElementById('messagesContainer');
+    const last = container.lastElementChild;
+    if (last && last.classList.contains('assistant')) { last.querySelector('.bubble').innerHTML = formatContent(content); container.scrollTop = container.scrollHeight; }
+  }
+
+  function showTyping() {
+    const container = document.getElementById('messagesContainer');
+    const div = document.createElement('div'); div.className = 'message assistant'; div.id = 'typingIndicator';
+    div.innerHTML = `<div class="avatar"><img src="/static/icon.jpg" alt="AI"></div><div class="bubble"><div class="typing-indicator"><span></span><span></span><span></span></div></div>`;
+    container.appendChild(div); container.scrollTop = container.scrollHeight;
+  }
+
+  function removeTyping() { const el = document.getElementById('typingIndicator'); if (el) el.remove(); }
+
+  function formatContent(content) {
+    if (!content) return '';
+    let text = content;
+    let imageHtml = '';
+    if (Array.isArray(content)) {
+      text = content.filter(p => p && p.type === 'text').map(p => p.text || '').join('\n');
+      imageHtml = content.filter(p => p && p.type === 'image_url' && p.image_url).map(p => {
+        const url = typeof p.image_url === 'string' ? p.image_url : p.image_url.url;
+        return url ? `<img class="message-image" src="${url}" alt="对话图片" onclick="openChatImage(this.src)">` : '';
+      }).join('');
+    }
+    text = String(text).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    text = text.replace(/```(\w*)\n([\s\S]*?)```/g, (m,l,c) => '<pre><code>' + c.trim() + '</code></pre>');
+    text = text.replace(/`([^`]+)`/g, '<code>$1</code>');
+    text = text.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    text = text.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+    text = text.replace(/\n/g, '<br>');
+    return imageHtml + text;
+  }
+
+  function escHtml(t) { const d = document.createElement('div'); d.textContent = t; return d.innerHTML; }
+
+  // ============================================================
+  // Hermes 风格: Skill/Memory UI
+  // ============================================================
+  let toolStatusElements = [];
+
+  function showToolCall(toolName, toolArgs) {
+    const container = document.getElementById('messagesContainer');
+    const div = document.createElement('div');
+    div.className = 'tool-status';
+    let argsDisplay = '';
+    try {
+      const parsed = JSON.parse(toolArgs);
+      const firstVal = Object.values(parsed)[0];
+      argsDisplay = typeof firstVal === 'string' ? firstVal.slice(0, 80) : '';
+    } catch(e) {}
+    div.innerHTML = `<span class="tool-icon">🔧</span> 正在使用: <span class="tool-name">${toolName}</span> <span class="tool-args">${escHtml(argsDisplay)}</span>`;
+    container.appendChild(div);
+    container.scrollTop = container.scrollHeight;
+    toolStatusElements.push(div);
+    return div;
+  }
+
+  function showToolResult(toolName) {
+    const container = document.getElementById('messagesContainer');
+    const div = document.createElement('div');
+    div.className = 'tool-status';
+    div.innerHTML = `<span class="tool-result-icon">✅</span> <span class="tool-name">${toolName}</span> 完成`;
+    container.appendChild(div);
+    container.scrollTop = container.scrollHeight;
+    toolStatusElements.push(div);
+    setTimeout(() => { if (div.parentNode) div.remove(); }, 2500);
+  }
+
+  function showSkillMatch(skillName, description, stepCount) {
+    const container = document.getElementById('messagesContainer');
+    const div = document.createElement('div');
+    div.className = 'tool-status';
+    div.innerHTML = `<span class="tool-icon">⚡</span> 匹配到技能: <span class="tool-name">${escHtml(skillName)}</span> — ${escHtml(description)} (${stepCount} 步)`;
+    container.appendChild(div);
+    container.scrollTop = container.scrollHeight;
+    toolStatusElements.push(div);
+  }
+
+  function showSkillStep(skillName, stepNum, total, toolName, description) {
+    const container = document.getElementById('messagesContainer');
+    const div = document.createElement('div');
+    div.className = 'tool-status';
+    div.innerHTML = `<span class="tool-icon">📋</span> 技能 [${skillName}] 步骤 ${stepNum}/${total}: <span class="tool-name">${toolName}</span> ${description ? '— ' + escHtml(description) : ''}`;
+    container.appendChild(div);
+    container.scrollTop = container.scrollHeight;
+    toolStatusElements.push(div);
+  }
+
+  function showSkillDone(skillName) {
+    const container = document.getElementById('messagesContainer');
+    const div = document.createElement('div');
+    div.className = 'tool-status';
+    div.innerHTML = `<span class="tool-result-icon">✅</span> 技能 <span class="tool-name">${escHtml(skillName)}</span> 执行完成`;
+    container.appendChild(div);
+    container.scrollTop = container.scrollHeight;
+    toolStatusElements.push(div);
+  }
+
+  function showSkillSuggest(toolCount, tools) {
+    const container = document.getElementById('messagesContainer');
+    const div = document.createElement('div');
+    div.className = 'tool-status';
+    div.innerHTML = `<span class="tool-icon">💡</span> 检测到 ${toolCount} 步工具调用，可考虑保存为技能供未来复用`;
+    container.appendChild(div);
+    container.scrollTop = container.scrollHeight;
+    toolStatusElements.push(div);
+    setTimeout(() => { if (div.parentNode) div.remove(); }, 5000);
+  }
+
+  function clearToolStatus() {
+    toolStatusElements.forEach(el => { if (el.parentNode) el.remove(); });
+    toolStatusElements = [];
+  }
+
+  // ============================================================
+  // 思考过程显隐控制 (默认隐藏，手动查看)
+  // ============================================================
+  function addThinkingEvent(d) {
+    // 始终缓冲事件
+    state.thinkingLog.push(d);
+    // 仅在显示模式下渲染
+    if (state.showThinking) {
+      renderThinkingEvent(d);
+    }
+  }
+
+  function renderThinkingEvent(d) {
+    if (d.type === 'tool_call') {
+      showToolCall(d.tool, d.args || '');
+    } else if (d.type === 'tool_result') {
+      showToolResult(d.tool);
+    } else if (d.type === 'skill_match') {
+      showSkillMatch(d.skill, d.description || '', d.step_count || 0);
+    } else if (d.type === 'skill_step') {
+      showSkillStep(d.skill, d.step, d.total, d.tool, d.description || '');
+    } else if (d.type === 'skill_done') {
+      showSkillDone(d.skill);
+    } else if (d.type === 'skill_suggest') {
+      showSkillSuggest(d.tool_count, d.tools || []);
+    }
+  }
+
+  function toggleThinking() {
+    state.showThinking = !state.showThinking;
+    updateThinkingUI();
+    if (state.showThinking) {
+      // 显示所有已缓冲的思考事件
+      for (const d of state.thinkingLog) {
+        renderThinkingEvent(d);
+      }
+    } else {
+      // 隐藏所有思考事件
+      clearToolStatus();
+    }
+  }
+
+  function updateThinkingUI() {
+    const toggle = document.getElementById('thinkingToggle');
+    const sw = document.getElementById('thinkingSwitch');
+    const label = document.getElementById('thinkingLabel');
+    if (state.showThinking) {
+      toggle.classList.add('active');
+      sw.classList.add('active');
+      label.textContent = '显示中';
+    } else {
+      toggle.classList.remove('active');
+      sw.classList.remove('active');
+      label.textContent = '思考过程';
+    }
+  }
+
+  // ============================================================
+  // Chat image / vision input
+  // ============================================================
+  function handleChatImages(files) {
+    const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+    const room = 4 - state.pendingImages.length;
+    [...files].slice(0, Math.max(0, room)).forEach(file => {
+      if (!allowed.includes(file.type)) { showToast('仅支持 JPG、PNG、WebP、GIF', 'error'); return; }
+      if (file.size > 8 * 1024 * 1024) { showToast('单张图片不能超过 8MB', 'error'); return; }
+      const reader = new FileReader();
+      reader.onload = e => {
+        state.pendingImages.push({ name: file.name, data_url: e.target.result });
+        renderChatImagePreview();
+      };
+      reader.readAsDataURL(file);
+    });
+    document.getElementById('chatImageInput').value = '';
+    if (room <= 0) showToast('一次最多上传 4 张图片', 'error');
+  }
+
+  function renderChatImagePreview() {
+    const box = document.getElementById('chatImagePreview');
+    box.innerHTML = state.pendingImages.map((image, index) => `
+      <div class="chat-preview-item">
+        <img src="${image.data_url}" alt="${escHtml(image.name)}">
+        <button type="button" onclick="removeChatImage(${index})" aria-label="移除图片">×</button>
+        <span>${escHtml(image.name)}</span>
+      </div>`).join('');
+    box.classList.toggle('active', state.pendingImages.length > 0);
+  }
+
+  function removeChatImage(index) {
+    state.pendingImages.splice(index, 1);
+    renderChatImagePreview();
+  }
+
+  function openChatImage(src) {
+    const w = window.open('', '_blank');
+    if (w) w.document.write(`<title>查看图片</title><body style="margin:0;background:#080b12;display:grid;place-items:center;min-height:100vh"><img src="${src}" style="max-width:96vw;max-height:96vh;object-fit:contain"></body>`);
+  }
+
+  document.addEventListener('paste', e => {
+    if (!document.getElementById('chatInput').matches(':focus')) return;
+    const files = [...(e.clipboardData?.items || [])].filter(i => i.type.startsWith('image/')).map(i => i.getAsFile()).filter(Boolean);
+    if (files.length) { e.preventDefault(); handleChatImages(files); }
+  });
+
+  // ============================================================
+  // Send Message
+  // ============================================================
+  async function sendMessage() {
+    const input = document.getElementById('chatInput');
+    const message = input.value.trim();
+    if ((!message && state.pendingImages.length === 0) || state.isStreaming) return;
+    const outgoingImages = state.pendingImages.map(x => ({...x}));
+    const displayMessage = message || '请描述并分析这张图片。';
+    const userContent = outgoingImages.length ? [{type:'text', text:displayMessage}, ...outgoingImages.map(x => ({type:'image_url', image_url:{url:x.data_url}}))] : displayMessage;
+    input.value = ''; autoResize(input);
+    state.pendingImages = []; renderChatImagePreview();
+
+    appendMessage('user', userContent);
+    showTyping();
+    state.isStreaming = true;
+    document.getElementById('sendBtn').disabled = true;
+    input.disabled = true;
+    clearToolStatus();
+    state.thinkingLog = [];
+
+    try {
+      const resp = await fetch('/api/chat', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: displayMessage, images: outgoingImages, conv_id: state.currentConvId, model: state.model,
+          temperature: state.temperature, system_prompt: state.systemPrompt,
+          stream: true, agent_mode: state.agentMode,
+        }),
+      });
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder();
+      let fullContent = '';
+      let hasContent = false;
+
+      // Remove typing indicator, prepare for real content
+      removeTyping();
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        for (const line of decoder.decode(value).split('\n')) {
+          if (line.startsWith('data: ')) {
+            try {
+              const d = JSON.parse(line.slice(6));
+
+              if (d.error) { showToast(d.error, 'error'); break; }
+
+              // 思考/执行事件 — 统一处理，按 showThinking 状态决定是否显示
+              if (d.type === 'tool_call' || d.type === 'tool_result' || d.type === 'skill_match' || d.type === 'skill_step' || d.type === 'skill_done' || d.type === 'skill_suggest') {
+                addThinkingEvent(d);
+                continue;
+              }
+
+              // Regular content
+              if (d.content) {
+                if (!hasContent) {
+                  hasContent = true;
+                  appendMessage('assistant', '');
+                }
+                fullContent += d.content;
+                updateLastMessage(fullContent);
+              }
+
+              if (d.done && d.conv_id) {
+                state.currentConvId = d.conv_id;
+                // If we got content-less response (agent tool calls only), show a summary
+                if (!hasContent && fullContent === '') {
+                  appendMessage('assistant', '操作已完成，请查看上方工具执行状态。');
+                }
+              }
+            } catch(e) {}
+          }
+        }
+      }
+      state.messages.push({ role: 'user', content: userContent });
+      state.messages.push({ role: 'assistant', content: fullContent || '(工具调用完成)' });
+      updateContextSize();
+      loadConversations();
+    } catch(e) { showToast('请求失败: ' + e.message, 'error'); removeTyping(); }
+
+    state.isStreaming = false;
+    document.getElementById('sendBtn').disabled = false;
+    input.disabled = false;
+    input.focus();
+    if (state.currentConvId) document.getElementById('currentTitle').textContent = '对话 #' + state.currentConvId;
+  }
+
+  function quickChat(msg) { document.getElementById('chatInput').value = msg; autoResize(document.getElementById('chatInput')); sendMessage(); }
+
+  function handleKeyDown(e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); } }
+  function autoResize(t) { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 150) + 'px'; }
+
+  function switchModel(model) {
+    state.model = model;
+    document.getElementById('headerModelBadge').textContent = model;
+    document.getElementById('inputModelInfo').textContent = '模型: ' + model;
+  }
+
+  // ============================================================
+  // Image Generation
+  // ============================================================
+  async function generateImage() {
+    const prompt = document.getElementById('imagePrompt').value.trim();
+    if (!prompt) { showToast('请输入图片描述', 'error'); return; }
+
+    const btn = document.getElementById('genImageBtn');
+    btn.disabled = true;
+    btn.textContent = '⏳ 生成中...';
+    const size = document.getElementById('imageSize').value;
+
+    try {
+      let data;
+      const imageFile = document.getElementById('imageInput').files[0];
+
+      if (imageFile) {
+        // 图生图: multipart form data
+        const formData = new FormData();
+        formData.append('prompt', prompt);
+        formData.append('size', size);
+        formData.append('model', 'gpt-image-2');
+        formData.append('n', '1');
+        formData.append('image', imageFile);
+        const resp = await fetch('/api/generate-image', { method: 'POST', body: formData });
+        data = await resp.json();
+      } else {
+        // 文生图: JSON
+        const resp = await apiPost('/api/generate-image', { prompt, model: 'gpt-image-2', size, n: 1 });
+        data = await resp.json();
+      }
+
+      if (data.error) { showToast(data.error, 'error'); return; }
+
+      // 如果当前在历史面板，切回网格
+      const panel = document.getElementById('imageHistoryPanel');
+      if (panel.style.display !== 'none') {
+        panel.style.display = 'none';
+        document.getElementById('imageGrid').style.display = 'grid';
+      }
+
+      const grid = document.getElementById('imageGrid');
+      if (data.images && data.images.length > 0) {
+        for (const img of data.images) {
+          const card = document.createElement('div');
+          card.className = 'image-card';
+          const imgUrl = img.local_url || img.url || (img.b64_json ? 'data:image/png;base64,' + img.b64_json : '');
+          card.innerHTML = `
+            <img src="${imgUrl}" alt="${escHtml(prompt)}" loading="lazy">
+            <div class="image-info">
+              <span>${escHtml(prompt.slice(0, 40))}${prompt.length > 40 ? '...' : ''}</span>
+              <a href="${imgUrl}" target="_blank" download>📥 下载</a>
+            </div>`;
+          grid.insertBefore(card, grid.firstChild);
+        }
+        showToast('图片生成成功！');
+      }
+    } catch(e) { showToast('生成失败: ' + e.message, 'error'); }
+
+    btn.disabled = false; btn.textContent = '🎨 生成';
+  }
+
+  // ============================================================
+  // Image History
+  // ============================================================
+  let imageHistoryData = [];
+
+  async function toggleImageHistory() {
+    const panel = document.getElementById('imageHistoryPanel');
+    const grid = document.getElementById('imageGrid');
+    if (panel.style.display === 'none') {
+      panel.style.display = 'block';
+      grid.style.display = 'none';
+      await loadImageHistory();
+    } else {
+      panel.style.display = 'none';
+      grid.style.display = 'grid';
+    }
+  }
+
+  async function refreshImageHistory() {
+    await loadImageHistory();
+    showToast('历史已刷新');
+  }
+
+  async function loadImageHistory() {
+    try {
+      const data = await apiGet('/api/image-history');
+      imageHistoryData = data || [];
+      renderImageHistory();
+    } catch (e) {
+      showToast('加载历史失败: ' + e.message, 'error');
+    }
+  }
+
+  function renderImageHistory() {
+    const container = document.getElementById('historyGridContainer');
+    if (!imageHistoryData.length) {
+      container.innerHTML = '<div class="history-empty"><span class="icon">🖼️</span><p>还没有生图记录</p></div>';
+      return;
+    }
+    let html = '<div class="history-grid">';
+    for (const entry of imageHistoryData) {
+      const imgUrl = entry.local_url || '';
+      const prompt = escHtml(entry.prompt || '');
+      const shortPrompt = prompt.length > 60 ? prompt.slice(0, 60) + '...' : prompt;
+      const time = entry.timestamp || '';
+      const size = entry.size || '1024x1024';
+      html += `
+        <div class="history-card" onclick="openImagePreview('${escHtml(entry.id)}')">
+          <img src="${imgUrl}" alt="${prompt}" loading="lazy" onerror="this.parentElement.style.display='none'">
+          <button class="history-delete" onclick="event.stopPropagation(); deleteImageHistory('${escHtml(entry.id)}')" title="删除">×</button>
+          <div class="history-info">
+            <div class="history-prompt">${prompt}</div>
+            <div class="history-meta">
+              <span>${escHtml(size)}</span>
+              <span>${escHtml(time)}</span>
+            </div>
+          </div>
+        </div>`;
+    }
+    html += '</div>';
+    container.innerHTML = html;
+  }
+
+  function openImagePreview(id) {
+    const entry = imageHistoryData.find(e => e.id === id);
+    if (!entry) return;
+    document.getElementById('previewModalImage').src = entry.local_url || '';
+    document.getElementById('previewPrompt').textContent = entry.prompt || '';
+    document.getElementById('previewSize').textContent = entry.size || '1024x1024';
+    document.getElementById('previewModel').textContent = entry.model || 'gpt-image-2';
+    document.getElementById('previewTime').textContent = entry.timestamp || '';
+    document.getElementById('previewModalTitle').textContent = '查看图片 - ' + (entry.prompt ? entry.prompt.slice(0, 30) + (entry.prompt.length > 30 ? '...' : '') : '');
+    const downloadBtn = document.getElementById('previewDownloadBtn');
+    downloadBtn.href = entry.local_url || '';
+    document.getElementById('imagePreviewModal').classList.add('active');
+  }
+
+  function closeImagePreview(e) {
+    if (e && e.target !== e.currentTarget) return;
+    document.getElementById('imagePreviewModal').classList.remove('active');
+  }
+
+  async function deleteImageHistory(id) {
+    if (!confirm('确定删除这张图片记录？')) return;
+    try {
+      await apiDelete('/api/image-history/' + id);
+      imageHistoryData = imageHistoryData.filter(e => e.id !== id);
+      renderImageHistory();
+      showToast('已删除');
+    } catch (e) {
+      showToast('删除失败: ' + e.message, 'error');
+    }
+  }
+
+  async function clearAllImageHistory() {
+    if (!confirm('确定清空所有生图历史？此操作不可恢复！')) return;
+    try {
+      await apiDelete('/api/image-history/clear');
+      imageHistoryData = [];
+      renderImageHistory();
+      showToast('已清空所有历史');
+    } catch (e) {
+      showToast('清空失败: ' + e.message, 'error');
+    }
+  }
+
+  // ============================================================
+  // Settings
+  // ============================================================
+  async function openSettings() {
+    try {
+      const d = await apiGet('/api/settings');
+      document.getElementById('settingsModel').value = d.model || state.model;
+      document.getElementById('settingsTemperature').value = d.temperature || 0.7;
+      document.getElementById('tempValue').textContent = d.temperature || 0.7;
+      document.getElementById('settingsMaxTokens').value = d.max_tokens || 4096;
+      document.getElementById('apiKeyDisplay').textContent = d.api_key_masked || 'sk-****';
+      document.getElementById('imageApiKeyDisplay').textContent = d.image_api_key_masked || 'sk-****';
+      document.getElementById('settingsBaseUrl').value = d.base_url || '';
+      document.getElementById('settingsConvDir').value = d.conv_dir || '';
+
+      // Agent mode toggle
+      const agentToggle = document.getElementById('settingsAgentToggle');
+      const agentLabel = document.getElementById('settingsAgentLabel');
+      if (d.agent_mode) {
+        agentToggle.classList.add('active');
+        agentLabel.textContent = '开启';
+      } else {
+        agentToggle.classList.remove('active');
+        agentLabel.textContent = '关闭';
+      }
+    } catch(e) {}
+    document.getElementById('settingsModal').classList.add('active');
+  }
+
+  function closeSettings() { document.getElementById('settingsModal').classList.remove('active'); }
+
+  async function saveSettings() {
+    try {
+      const agentMode = document.getElementById('settingsAgentToggle').classList.contains('active');
+      await apiPut('/api/settings', {
+        model: document.getElementById('settingsModel').value,
+        temperature: parseFloat(document.getElementById('settingsTemperature').value),
+        max_tokens: parseInt(document.getElementById('settingsMaxTokens').value),
+        agent_mode: agentMode,
+      });
+      state.model = document.getElementById('settingsModel').value;
+      state.temperature = parseFloat(document.getElementById('settingsTemperature').value);
+      state.agentMode = agentMode;
+      document.getElementById('modelSelector').value = state.model;
+      document.getElementById('headerModelBadge').textContent = state.model;
+      document.getElementById('inputModelInfo').textContent = '模型: ' + state.model;
+      updateAgentUI();
+      closeSettings(); showToast('设置已保存');
+    } catch(e) { showToast('保存失败', 'error'); }
+  }
+
+  function openConvDir() {
+    const dir = document.getElementById('settingsConvDir').value;
+    if (dir) window.open('file://' + dir.replace(/\\/g, '/'));
+  }
+
+  function showAbout() { document.getElementById('aboutModal').classList.add('active'); }
+  function closeAbout() { document.getElementById('aboutModal').classList.remove('active'); }
+
+  // ============================================================
+  // Hermes 风格: 技能管理
+  // ============================================================
+  async function openSkillsManager() {
+    const modal = document.getElementById('skillsModal');
+    const body = document.getElementById('skillsModalBody');
+    modal.classList.add('active');
+    body.innerHTML = '<div style="text-align:center;padding:30px;color:var(--text-muted);">加载中...</div>';
+
+    try {
+      const d = await apiGet('/api/skills');
+      const skills = d.skills || [];
+      if (skills.length === 0) {
+        body.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-muted);"><div style="font-size:48px;margin-bottom:16px;">⚡</div><p>还没有保存的技能</p><p style="font-size:12px;margin-top:8px;">在 Agent 模式下完成多步任务后，AI 会提示你保存技能</p></div>';
+        return;
+      }
+      let html = '<div style="display:flex;flex-direction:column;gap:10px;">';
+      for (const s of skills) {
+        html += `<div style="background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-sm);padding:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <div><strong style="color:var(--accent);">${escHtml(s.name)}</strong> <span style="font-size:11px;color:var(--text-muted);">v${s.version} · 使用 ${s.usage_count} 次</span></div>
+            <button class="btn btn-secondary" style="padding:4px 12px;font-size:11px;" onclick="deleteSkill('${escHtml(s.name)}')">删除</button>
+          </div>
+          <div style="font-size:12px;color:var(--text-secondary);margin-top:4px;">${escHtml(s.description)}</div>
+          <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">触发词: ${(s.triggers || []).map(t => '<span style="background:var(--bg-input);padding:1px 6px;border-radius:3px;margin:0 2px;">' + escHtml(t) + '</span>').join(' ')}</div>
+          <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">${s.step_count || 0} 个步骤 · ${s.created ? s.created.slice(0,10) : ''}</div>
+        </div>`;
+      }
+      html += '</div>';
+      body.innerHTML = html;
+    } catch(e) {
+      body.innerHTML = '<div style="text-align:center;padding:30px;color:var(--error);">加载失败: ' + e.message + '</div>';
+    }
+  }
+
+  async function deleteSkill(name) {
+    if (!confirm('确定删除技能 "' + name + '" ？')) return;
+    try {
+      await fetch('/api/skills/' + encodeURIComponent(name), { method: 'DELETE' });
+      showToast('技能已删除');
+      openSkillsManager();
+    } catch(e) { showToast('删除失败', 'error'); }
+  }
+
+  function closeSkillsManager() {
+    document.getElementById('skillsModal').classList.remove('active');
+  }
+
+  // ============================================================
+  // 技能商店 (Skill Store)
+  // ============================================================
+  async function openSkillStore() {
+    const modal = document.getElementById('skillStoreModal');
+    const body = document.getElementById('skillStoreBody');
+    modal.classList.add('active');
+    body.innerHTML = '<div style="text-align:center;padding:30px;color:var(--text-muted);">加载中...</div>';
+
+    try {
+      const d = await apiGet('/api/skills/store');
+      const skills = d.skills || [];
+      const installedCount = d.installed || 0;
+      let html = '<div style="margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--text-muted);">';
+      html += '<span>共 <strong style="color:var(--text-primary);">' + d.total + '</strong> 个技能 · 已安装 <strong style="color:var(--success);">' + installedCount + '</strong> 个</span>';
+      html += '<input id="storeSearch" type="text" placeholder="搜索技能..." oninput="filterSkillStore(this.value)" style="padding:6px 12px;background:var(--bg-input);border:1px solid var(--border);border-radius:6px;color:var(--text-primary);font-size:12px;width:200px;outline:none;"></div>';
+      html += '<div id="storeGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">';
+
+      const categories = {};
+      for (const s of skills) {
+        const cat = s.category || '通用';
+        if (!categories[cat]) categories[cat] = [];
+        categories[cat].push(s);
+      }
+
+      for (const [cat, catSkills] of Object.entries(categories)) {
+        html += '<div style="grid-column:1/-1;margin-top:8px;"><span style="font-size:13px;font-weight:600;color:var(--accent);">' + escHtml(cat) + '</span></div>';
+        for (const s of catSkills) {
+          const installed = s.installed;
+          const tags = (s.tags || []).map(t => '<span style="font-size:10px;background:var(--bg-input);padding:1px 6px;border-radius:3px;color:var(--text-muted);margin-right:4px;">' + escHtml(t) + '</span>').join('');
+          html += '<div class="store-skill-card" data-name="' + s.name + '" data-category="' + cat + '" style="background:var(--bg-card);border:1px solid ' + (installed ? 'var(--success)' : 'var(--border)') + ';border-radius:var(--radius-sm);padding:12px;transition:var(--transition);">';
+          html += '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">';
+          html += '<div style="flex:1;min-width:0;">';
+          html += '<div style="font-size:13px;font-weight:600;color:var(--text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + escHtml(s.name) + '</div>';
+          html += '<div style="font-size:11px;color:var(--text-secondary);margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.4;">' + escHtml(s.description) + '</div>';
+          html += '<div style="margin-top:6px;">' + tags + '</div>';
+          html += '</div>';
+          html += '<div style="flex-shrink:0;">';
+          if (installed) {
+            html += '<button class="btn" style="padding:4px 12px;font-size:11px;background:var(--success);color:#000;border:none;border-radius:4px;cursor:pointer;" onclick="uninstallSkill(\'' + s.name + '\')">✅ 已安装</button>';
+          } else {
+            html += '<button class="btn" style="padding:4px 12px;font-size:11px;background:var(--accent);color:white;border:none;border-radius:4px;cursor:pointer;" onclick="installSkill(\'' + s.name + '\')">📥 安装</button>';
+          }
+          html += '</div></div></div>';
+        }
+      }
+      html += '</div>';
+      body.innerHTML = html;
+    } catch(e) {
+      body.innerHTML = '<div style="text-align:center;padding:30px;color:var(--error);">加载失败: ' + e.message + '</div>';
+    }
+  }
+
+  function filterSkillStore(q) {
+    const cards = document.querySelectorAll('.store-skill-card');
+    q = q.toLowerCase();
+    for (const card of cards) {
+      const name = card.getAttribute('data-name');
+      const cat = card.getAttribute('data-category');
+      if (!q || name.toLowerCase().includes(q) || cat.toLowerCase().includes(q)) {
+        card.style.display = '';
+      } else {
+        card.style.display = 'none';
+      }
+    }
+  }
+
+  async function installSkill(name) {
+    try {
+      const resp = await fetch('/api/skills/store/' + encodeURIComponent(name) + '/install', { method: 'POST' });
+      const data = await resp.json();
+      if (data.success) {
+        showToast('技能 "' + name + '" 安装成功！');
+        openSkillStore();
+      } else {
+        showToast(data.error || '安装失败', 'error');
+      }
+    } catch(e) {
+      showToast('安装失败: ' + e.message, 'error');
+    }
+  }
+
+  async function uninstallSkill(name) {
+    if (!confirm('确定卸载技能 "' + name + '" ？')) return;
+    try {
+      const resp = await fetch('/api/skills/store/' + encodeURIComponent(name) + '/uninstall', { method: 'POST' });
+      const data = await resp.json();
+      if (data.success) {
+        showToast('技能 "' + name + '" 已卸载');
+        openSkillStore();
+      } else {
+        showToast(data.error || '卸载失败', 'error');
+      }
+    } catch(e) {
+      showToast('卸载失败: ' + e.message, 'error');
+    }
+  }
+
+  function closeSkillStore() {
+    document.getElementById('skillStoreModal').classList.remove('active');
+  }
+
+  document.getElementById('skillsModal').addEventListener('click', function(e) { if (e.target === this) closeSkillsManager(); });
+  document.getElementById('skillStoreModal').addEventListener('click', function(e) { if (e.target === this) closeSkillStore(); });
+
+  document.getElementById('settingsModal').addEventListener('click', function(e) { if (e.target === this) closeSettings(); });
+
+  function toggleSidebar(force) {
+    const sidebar = document.getElementById('sidebar');
+    const scrim = document.getElementById('sidebarScrim');
+    const open = typeof force === 'boolean' ? force : !sidebar.classList.contains('open');
+    sidebar.classList.toggle('open', open);
+    scrim.classList.toggle('active', open);
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { toggleSidebar(false); closeSettings(); closeSkillsManager(); closeSkillStore(); closeContact(); }
+  });
+
+  // ============================================================
+  // Welcome Page & Contact
+  // ============================================================
+  function enterApp() {
+    const landing = document.getElementById('landingPage');
+    landing.classList.add('hidden');
+    const app = document.getElementById('appContainer');
+    app.style.display = 'flex';
+    app.style.animation = 'fadeIn 0.8s ease';
+    setTimeout(() => {
+      landing.style.display = 'none';
+    }, 800);
+  }
+
+  function startExperience() {
+    // 如果还在 landing page，先进入应用
+    const landing = document.getElementById('landingPage');
+    if (!landing.classList.contains('hidden')) {
+      enterApp();
+      return;
+    }
+    // 已经在应用中，开始新对话
+    newChat();
+    document.getElementById('chatInput').focus();
+    document.getElementById('chatInput').placeholder = '输入消息，开始你的 AI 之旅...';
+  }
+
+  function openContact() {
+    document.getElementById('contactModal').classList.add('active');
+  }
+
+  function closeContact() {
+    document.getElementById('contactModal').classList.remove('active');
+  }
+  document.getElementById('contactModal').addEventListener('click', function(e) { if (e.target === this) closeContact(); });
+
+  // ============================================================
+  // Context Compression (300KB threshold)
+  // ============================================================
+  function updateContextSize() {
+    const size = JSON.stringify(state.messages).length;
+    const sizeKB = Math.round(size / 1024);
+    const display = document.getElementById('contextSizeDisplay');
+    const bar = document.getElementById('compressBar');
+    if (display) display.textContent = sizeKB;
+    if (bar) {
+      if (sizeKB > 300 && state.messages.length > 4) {
+        bar.classList.add('active');
+      } else {
+        bar.classList.remove('active');
+      }
+    }
+  }
+
+  async function compressContext() {
+    if (state.messages.length < 4) { showToast('对话太短，无需压缩', 'error'); return; }
+    try {
+      showToast('正在压缩上下文...');
+      const resp = await fetch('/api/compress-context', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messages: state.messages, model: state.model }),
+      });
+      const data = await resp.json();
+      if (data.compressed) {
+        state.messages = data.messages;
+        showToast('✅ 上下文已压缩，节省约 ' + Math.round((data.saved || 0) / 1024) + 'KB');
+        updateContextSize();
+        renderMessages();
+      } else {
+        showToast(data.reason || '无需压缩', 'error');
+      }
+    } catch(e) {
+      showToast('压缩失败: ' + e.message, 'error');
+    }
+  }
+
+  // ============================================================
+  // Init
+  // ============================================================
+  async function init() {
+    try {
+      const d = await apiGet('/api/settings');
+      state.model = d.model || 'deepseek-v4-pro';
+      state.temperature = d.temperature || 0.7;
+      state.agentMode = d.agent_mode || false;
+      document.getElementById('modelSelector').value = state.model;
+      document.getElementById('headerModelBadge').textContent = state.model;
+      document.getElementById('inputModelInfo').textContent = '模型: ' + state.model;
+      document.getElementById('settingsConvDir').value = d.conv_dir || '';
+      updateAgentUI();
+      updateThinkingUI();
+    } catch(e) {}
+    await loadChatModels();
+    await loadConversations();
+    updateContextSize();
+    document.getElementById('chatInput').focus();
+  }
+
+  // 从 API 加载模型列表到聊天模型选择器
+  async function loadChatModels() {
+    try {
+      const d = await apiGet('/api/models');
+      let models = d.models || [];
+      const sel = document.getElementById('modelSelector');
+      let html = '';
+      const catLabels = { language: '💬 语言', code: '💻 代码', reasoning: '🧠 推理', vision: '👁️ 视觉', image: '🎨 生图', speech: '🎤 语音' };
+      let lastCat = '';
+      const catOrder = { language: 0, code: 1, reasoning: 2, vision: 3, image: 4, speech: 5 };
+      models.sort((a, b) => {
+        const ca = catOrder[a.category] || 99;
+        const cb = catOrder[b.category] || 99;
+        if (ca !== cb) return ca - cb;
+        return a.label.localeCompare(b.label);
+      });
+      for (const m of models) {
+        if (m.category !== lastCat) {
+          lastCat = m.category;
+          html += '<option disabled style="color:var(--text-muted);font-size:11px;">— ' + (catLabels[m.category] || m.category) + ' —</option>';
+        }
+        html += '<option value="' + escHtml(m.id) + '">' + escHtml(m.label) + '</option>';
+      }
+      sel.innerHTML = html;
+      if (state.model && models.some(m => m.id === state.model)) {
+        sel.value = state.model;
+      }
+    } catch(e) {
+      console.error('加载模型列表失败:', e);
+    }
+  }
+
+  // ============================================================
+  // Parallel Multi-Model Mode (动态数量)
+  // ============================================================
+  let parallelState = {
+    abortController: null,
+    availableModels: [],
+    workerCount: 4,
+  };
+
+  // 从 API 加载可用模型列表
+  async function loadParallelModels() {
+    try {
+      const d = await apiGet('/api/models');
+      let models = d.models || [];
+      // 按 category 排序：language → code → reasoning → vision → image → speech
+      const catOrder = { language: 0, code: 1, reasoning: 2, vision: 3, image: 4, speech: 5 };
+      models.sort((a, b) => {
+        const ca = catOrder[a.category] || 99;
+        const cb = catOrder[b.category] || 99;
+        if (ca !== cb) return ca - cb;
+        return a.label.localeCompare(b.label);
+      });
+      parallelState.availableModels = models;
+      return models;
+    } catch (e) {
+      console.error('加载模型列表失败:', e);
+      // 降级使用默认模型（精选最新版）
+      const fallback = ['deepseek-v4-pro', 'claude-opus-4-8', 'qwen3.7-plus', 'deepseek-v4-flash',
+        'claude-opus-4-7', 'gpt-5.6-sol', 'claude-opus-4-6', 'gpt-5.6-terra',
+        'claude-opus-4-8-thinking', 'claude-opus-4-7-thinking'];
+      parallelState.availableModels = fallback.map(id => ({ id, label: id, category: 'language' }));
+      return parallelState.availableModels;
+    }
+  }
+
+  function modelOptionsHtml(selected, exclude) {
+    let html = '';
+    const models = parallelState.availableModels;
+    const catLabels = { language: '💬 语言', code: '💻 代码', reasoning: '🧠 推理', vision: '👁️ 视觉', image: '🎨 生图', speech: '🎤 语音' };
+    let lastCat = '';
+    for (const m of models) {
+      if (exclude && m.id === exclude) continue;
+      if (m.category !== lastCat) {
+        lastCat = m.category;
+        html += '<option disabled style="color:var(--text-muted);font-size:11px;">— ' + (catLabels[m.category] || m.category) + ' —</option>';
+      }
+      html += '<option value="' + escHtml(m.id) + '"' + (m.id === selected ? ' selected' : '') + '>' + escHtml(m.label) + '</option>';
+    }
+    return html;
+  }
+
+  function updateWorkerCount(val) {
+    parallelState.workerCount = parseInt(val);
+    document.getElementById('workerCountDisplay').textContent = val;
+    buildParallelModelSelectors();
+    buildWorkerPanels();
+  }
+
+  function buildParallelModelSelectors() {
+    const container = document.getElementById('parallelModelSelectors');
+    const count = parallelState.workerCount;
+    const models = parallelState.availableModels;
+    if (!models.length) { container.innerHTML = '<div style="color:var(--text-muted);padding:10px;">加载模型中...</div>'; return; }
+
+    // 主大脑：默认第一个模型
+    const masterDefault = models[0] ? models[0].id : 'gpt-5.6-sol';
+    // Worker 默认：从不同模型取，尽量不重复
+    const workerDefaults = getWorkerDefaultModels(count);
+
+    let html = '';
+    // 主大脑
+    html += '<div class="model-selector-card" style="background:var(--bg-card);border:2px solid var(--accent);border-radius:var(--radius-sm);padding:10px 12px;">';
+    html += '<label style="font-size:11px;color:var(--accent);font-weight:700;display:block;margin-bottom:4px;">🧠 主大脑</label>';
+    html += '<select id="parallelMasterModel" style="width:100%;padding:6px 8px;background:var(--bg-input);border:1px solid var(--border);border-radius:4px;color:var(--text-primary);font-size:12px;outline:none;">';
+    html += modelOptionsHtml(masterDefault);
+    html += '</select></div>';
+
+    // Worker 模型
+    for (let i = 0; i < count; i++) {
+      const defaultModel = workerDefaults[i] || models[i % models.length].id;
+      html += '<div class="model-selector-card" style="background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 12px;">';
+      html += '<label style="font-size:11px;color:var(--text-secondary);font-weight:600;display:block;margin-bottom:4px;">🤖 Worker ' + (i + 1) + '</label>';
+      html += '<select id="parallelWorker' + i + '" class="parallel-worker-select" style="width:100%;padding:6px 8px;background:var(--bg-input);border:1px solid var(--border);border-radius:4px;color:var(--text-primary);font-size:12px;outline:none;">';
+      html += modelOptionsHtml(defaultModel);
+      html += '</select></div>';
+    }
+
+    container.innerHTML = html;
+  }
+
+  function getWorkerDefaultModels(count) {
+    const models = parallelState.availableModels;
+    if (!models.length) return [];
+    // 选 count 个不同的模型，按 category 均匀分布
+    const byCat = {};
+    for (const m of models) {
+      const cat = m.category || 'language';
+      if (!byCat[cat]) byCat[cat] = [];
+      byCat[cat].push(m.id);
+    }
+    const catOrder = ['language', 'code', 'reasoning', 'vision', 'image', 'speech'];
+    const result = [];
+    let catIdx = 0;
+    // 从主大脑之后开始选
+    const skipMaster = models[0] ? models[0].id : null;
+    const used = new Set(skipMaster ? [skipMaster] : []);
+    for (let i = 0; i < count; i++) {
+      let found = false;
+      // 尝试从不同 category 取
+      for (let attempt = 0; attempt < catOrder.length * 2; attempt++) {
+        const cat = catOrder[catIdx % catOrder.length];
+        catIdx++;
+        const candidates = (byCat[cat] || []).filter(id => !used.has(id));
+        if (candidates.length) {
+          result.push(candidates[0]);
+          used.add(candidates[0]);
+          found = true;
+          break;
+        }
+      }
+      if (!found) {
+        // 任意取一个未使用的
+        const remaining = models.filter(m => !used.has(m.id));
+        if (remaining.length) {
+          result.push(remaining[0].id);
+          used.add(remaining[0].id);
+        } else {
+          // 全都用过了，循环使用
+          result.push(models[i % models.length].id);
+        }
+      }
+    }
+    return result;
+  }
+
+  function buildWorkerPanels() {
+    const container = document.getElementById('parallelPhaseWorkers');
+    const count = parallelState.workerCount;
+    let html = '';
+    for (let i = 0; i < count; i++) {
+      html += '<div class="worker-panel" data-index="' + i + '" style="border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;background:var(--bg-card);">';
+      html += '<div style="padding:10px 12px;background:rgba(255,255,255,0.02);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:6px;">';
+      html += '<span class="worker-icon" style="font-size:14px;">⏳</span>';
+      html += '<span class="worker-name" style="font-size:12px;font-weight:600;color:var(--text-primary);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Worker ' + (i + 1) + '</span>';
+      html += '<span class="worker-status" style="font-size:10px;color:var(--text-muted);">等待</span>';
+      html += '</div>';
+      html += '<div class="worker-subtask" style="padding:8px 12px;font-size:11px;color:var(--text-muted);border-bottom:1px solid var(--border);display:none;"></div>';
+      html += '<div class="worker-result" style="padding:10px 12px;font-size:12px;color:var(--text-secondary);line-height:1.5;display:none;max-height:200px;overflow-y:auto;"></div>';
+      html += '</div>';
+    }
+    container.innerHTML = html;
+  }
+
+  async function initParallelTab() {
+    // 只在首次加载时获取模型列表
+    if (parallelState.availableModels.length === 0) {
+      await loadParallelModels();
+    }
+    buildParallelModelSelectors();
+    buildWorkerPanels();
+  }
+
+  async function startParallelTask() {
+    const input = document.getElementById('parallelTaskInput');
+    const task = input.value.trim();
+    if (!task) { showToast('请输入任务描述', 'error'); return; }
+
+    const count = parallelState.workerCount;
+    const masterModel = document.getElementById('parallelMasterModel').value;
+
+    // 收集所有 Worker 模型
+    const workerModels = [];
+    for (let i = 0; i < count; i++) {
+      const sel = document.getElementById('parallelWorker' + i);
+      workerModels.push(sel ? sel.value : 'gpt-5.6-sol');
+    }
+
+    // 确保 Worker 面板数量匹配
+    buildWorkerPanels();
+
+    // Reset UI
+    document.getElementById('parallelPhaseAnalysis').style.display = '';
+    document.getElementById('parallelPhaseWorkers').style.display = 'grid';
+    document.getElementById('parallelPhaseSynthesis').style.display = '';
+    document.getElementById('parallelProgressArea').style.display = 'block';
+    document.getElementById('parallelProgressArea').scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+    // Reset analysis panel
+    document.getElementById('analysisIcon').textContent = '🔍';
+    document.getElementById('analysisStatus').textContent = '分析中...';
+    document.getElementById('analysisStatus').style.color = 'var(--accent)';
+    document.getElementById('parallelAnalysisContent').style.display = 'none';
+    document.getElementById('parallelAnalysisContent').innerHTML = '';
+
+    // Reset synthesis panel
+    document.getElementById('synthesisIcon').textContent = '⏳';
+    document.getElementById('synthesisStatus').textContent = '等待中';
+    document.getElementById('synthesisStatus').style.color = 'var(--text-muted)';
+    document.getElementById('parallelSynthesisContent').style.display = 'none';
+    document.getElementById('parallelSynthesisContent').innerHTML = '';
+
+    // Reset all workers
+    const panels = document.querySelectorAll('.worker-panel');
+    for (let i = 0; i < panels.length; i++) {
+      const panel = panels[i];
+      panel.querySelector('.worker-icon').textContent = '⏳';
+      panel.querySelector('.worker-status').textContent = '等待';
+      panel.querySelector('.worker-status').style.color = 'var(--text-muted)';
+      panel.querySelector('.worker-subtask').style.display = 'none';
+      panel.querySelector('.worker-subtask').innerHTML = '';
+      panel.querySelector('.worker-result').style.display = 'none';
+      panel.querySelector('.worker-result').innerHTML = '';
+      panel.style.borderColor = 'var(--border)';
+    }
+
+    // Update start button
+    const btn = document.getElementById('parallelStartBtn');
+    btn.disabled = true;
+    btn.innerHTML = '⏳ 并行处理中 (' + count + ' 个模型)...';
+    btn.style.opacity = '0.7';
+
+    // Show status
+    const statusBar = document.getElementById('parallelStatusBar');
+    statusBar.style.display = 'block';
+    const statusText = document.getElementById('parallelStatusText');
+    statusText.textContent = '🔄 正在连接...';
+
+    try {
+      parallelState.abortController = new AbortController();
+
+      const resp = await fetch('/api/parallel-chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          task: task,
+          master_model: masterModel,
+          worker_models: workerModels,
+          worker_count: count,
+          temperature: 0.7,
+        }),
+        signal: parallelState.abortController.signal,
+      });
+
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let fullSynthesis = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+
+        for (const line of lines) {
+          if (!line.startsWith('data: ')) continue;
+          try {
+            const d = JSON.parse(line.slice(6));
+
+            if (d.type === 'error') {
+              statusText.textContent = '❌ 错误: ' + d.message;
+              showToast(d.message, 'error');
+              break;
+            }
+
+            if (d.type === 'phase') {
+              statusText.textContent = d.message;
+              continue;
+            }
+
+            if (d.type === 'analysis_done') {
+              document.getElementById('analysisIcon').textContent = '✅';
+              document.getElementById('analysisStatus').textContent = '分析完成';
+              document.getElementById('analysisStatus').style.color = 'var(--success)';
+              const content = document.getElementById('parallelAnalysisContent');
+              content.innerHTML = formatContent(d.analysis);
+              content.style.display = 'block';
+              continue;
+            }
+
+            if (d.type === 'subtasks') {
+              for (let i = 0; i < d.subtasks.length; i++) {
+                const panel = document.querySelectorAll('.worker-panel')[i];
+                if (!panel) continue;
+                panel.querySelector('.worker-name').textContent = d.models[i] || 'Worker ' + (i+1);
+                const subEl = panel.querySelector('.worker-subtask');
+                subEl.innerHTML = '<span style="color:var(--text-muted);">📋 子任务: </span>' + escHtml(d.subtasks[i].slice(0, 120) + (d.subtasks[i].length > 120 ? '...' : ''));
+                subEl.style.display = 'block';
+              }
+              continue;
+            }
+
+            if (d.type === 'worker_start') {
+              const panel = document.querySelectorAll('.worker-panel')[d.index];
+              if (!panel) continue;
+              panel.querySelector('.worker-icon').textContent = '⏳';
+              panel.querySelector('.worker-status').textContent = '运行中';
+              panel.querySelector('.worker-status').style.color = 'var(--accent)';
+              panel.style.borderColor = 'var(--accent)';
+              continue;
+            }
+
+            if (d.type === 'worker_done') {
+              const panel = document.querySelectorAll('.worker-panel')[d.index];
+              if (!panel) continue;
+              panel.querySelector('.worker-icon').textContent = d.has_error ? '❌' : '✅';
+              panel.querySelector('.worker-status').textContent = d.has_error ? '出错' : '完成';
+              panel.querySelector('.worker-status').style.color = d.has_error ? 'var(--error)' : 'var(--success)';
+              panel.style.borderColor = d.has_error ? 'var(--error)' : 'var(--success)';
+              const resultEl = panel.querySelector('.worker-result');
+              resultEl.innerHTML = formatContent(d.result);
+              resultEl.style.display = 'block';
+              continue;
+            }
+
+            if (d.type === 'synthesis_chunk') {
+              if (document.getElementById('synthesisIcon').textContent === '⏳') {
+                document.getElementById('synthesisIcon').textContent = '🧠';
+                document.getElementById('synthesisStatus').textContent = '整合中...';
+                document.getElementById('synthesisStatus').style.color = 'var(--accent)';
+                document.getElementById('parallelSynthesisContent').style.display = 'block';
+              }
+              fullSynthesis += d.content;
+              document.getElementById('parallelSynthesisContent').innerHTML = formatContent(fullSynthesis);
+              continue;
+            }
+
+            if (d.type === 'done') {
+              document.getElementById('synthesisIcon').textContent = '✅';
+              document.getElementById('synthesisStatus').textContent = '整合完成';
+              document.getElementById('synthesisStatus').style.color = 'var(--success)';
+              statusText.textContent = '✅ 并行处理完成！';
+              showToast('并行处理完成！', 'success');
+            }
+          } catch(e) { /* skip parse errors */ }
+        }
+      }
+    } catch (e) {
+      if (e.name === 'AbortError') {
+        statusText.textContent = '⏹️ 已取消';
+      } else {
+        statusText.textContent = '❌ 请求失败: ' + e.message;
+        showToast('请求失败: ' + e.message, 'error');
+      }
+    }
+
+    // Restore button
+    btn.disabled = false;
+    btn.innerHTML = '🚀 开始并行处理';
+    btn.style.opacity = '1';
+  }
+
+  // ============================================================
+  // 工作流引擎
+  // ============================================================
+  let workflowState = {
+    abortController: null,
+    availableModels: [],
+    workerCount: 2,
+    workflowId: null,
+  };
+
+  async function initWorkflowTab() {
+    if (workflowState.availableModels.length === 0) {
+      await loadWorkflowModels();
+    }
+    buildWorkflowModelSelectors();
+  }
+
+  async function loadWorkflowModels() {
+    try {
+      const d = await apiGet('/api/models');
+      let models = d.models || [];
+      const catOrder = { language: 0, code: 1, reasoning: 2, vision: 3, image: 4, speech: 5 };
+      models.sort((a, b) => {
+        const ca = catOrder[a.category] || 99;
+        const cb = catOrder[b.category] || 99;
+        if (ca !== cb) return ca - cb;
+        return a.label.localeCompare(b.label);
+      });
+      workflowState.availableModels = models;
+      return models;
+    } catch (e) {
+      console.error('加载模型列表失败:', e);
+      const fallback = ['deepseek-v4-pro', 'claude-opus-4-8', 'qwen3.7-plus', 'deepseek-v4-flash'];
+      workflowState.availableModels = fallback.map(id => ({ id, label: id, category: 'language' }));
+      return workflowState.availableModels;
+    }
+  }
+
+  function wfModelOptionsHtml(selected, exclude) {
+    let html = '';
+    const models = workflowState.availableModels;
+    const catLabels = { language: '💬 语言', code: '💻 代码', reasoning: '🧠 推理', vision: '👁️ 视觉', image: '🎨 生图', speech: '🎤 语音' };
+    let lastCat = '';
+    for (const m of models) {
+      if (exclude && m.id === exclude) continue;
+      if (m.category !== lastCat) {
+        lastCat = m.category;
+        html += '<option disabled style="color:var(--text-muted);font-size:11px;">— ' + (catLabels[m.category] || m.category) + ' —</option>';
+      }
+      html += '<option value="' + escHtml(m.id) + '"' + (m.id === selected ? ' selected' : '') + '>' + escHtml(m.label) + '</option>';
+    }
+    return html;
+  }
+
+  function buildWorkflowModelSelectors() {
+    const container = document.getElementById('workflowModelSelectors');
+    const models = workflowState.availableModels;
+    if (!models.length) {
+      container.innerHTML = '<div style="color:var(--text-muted);padding:10px;font-size:12px;">加载模型中...</div>';
+      return;
+    }
+
+    // Leader: first model
+    const leaderDefault = models[0] ? models[0].id : 'deepseek-v4-pro';
+    // Summarizer: claude-opus-4-6 if available
+    const summarizerDefault = 'claude-opus-4-6';
+    // Worker defaults: pick 2-4 diverse models
+    const workerDefaults = [];
+    const used = new Set([leaderDefault, summarizerDefault]);
+    for (const m of models) {
+      if (!used.has(m.id)) {
+        workerDefaults.push(m.id);
+        used.add(m.id);
+        if (workerDefaults.length >= 4) break;
+      }
+    }
+    while (workerDefaults.length < 2) {
+      workerDefaults.push(models[0].id);
+    }
+
+    let html = '';
+    // Leader
+    html += '<div class="model-selector-card" style="background:var(--bg-card);border:2px solid var(--accent);border-radius:var(--radius-sm);padding:10px 12px;">';
+    html += '<label style="font-size:11px;color:var(--accent);font-weight:700;display:block;margin-bottom:4px;">👑 领导</label>';
+    html += '<select id="workflowMasterModel" style="width:100%;padding:6px 8px;background:var(--bg-input);border:1px solid var(--border);border-radius:4px;color:var(--text-primary);font-size:12px;outline:none;">';
+    html += wfModelOptionsHtml(leaderDefault);
+    html += '</select></div>';
+
+    // Summarizer
+    html += '<div class="model-selector-card" style="background:var(--bg-card);border:2px solid #22c55e;border-radius:var(--radius-sm);padding:10px 12px;">';
+    html += '<label style="font-size:11px;color:#22c55e;font-weight:700;display:block;margin-bottom:4px;">📋 汇报</label>';
+    html += '<select id="workflowSummarizerModel" style="width:100%;padding:6px 8px;background:var(--bg-input);border:1px solid var(--border);border-radius:4px;color:var(--text-primary);font-size:12px;outline:none;">';
+    html += wfModelOptionsHtml(summarizerDefault);
+    html += '</select></div>';
+
+    for (let i = 0; i < 4; i++) {
+      const defaultModel = workerDefaults[i] || models[i % models.length].id;
+      html += '<div class="model-selector-card" style="background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 12px;">';
+      html += '<label style="font-size:11px;color:var(--text-secondary);font-weight:600;display:block;margin-bottom:4px;">🤖 员工 ' + (i + 1) + '</label>';
+      html += '<select id="workflowWorker' + i + '" class="workflow-worker-select" style="width:100%;padding:6px 8px;background:var(--bg-input);border:1px solid var(--border);border-radius:4px;color:var(--text-primary);font-size:12px;outline:none;">';
+      html += wfModelOptionsHtml(defaultModel);
+      html += '</select></div>';
+    }
+    container.innerHTML = html;
+  }
+
+  function getSelectedWorkerModels() {
+    const models = [];
+    for (let i = 0; i < 4; i++) {
+      const sel = document.getElementById('workflowWorker' + i);
+      if (sel) models.push(sel.value);
+    }
+    return models;
+  }
+
+  async function startWorkflow() {
+    if (workflowState.availableModels.length === 0) {
+      await loadWorkflowModels();
+      buildWorkflowModelSelectors();
+    }
+
+    const input = document.getElementById('workflowTaskInput');
+    const task = input.value.trim();
+    if (!task) { showToast('请输入任务', 'error'); return; }
+
+    const masterModel = document.getElementById('workflowMasterModel').value;
+    const summarizerModel = document.getElementById('workflowSummarizerModel').value;
+    const workerModels = getSelectedWorkerModels();
+
+    // Reset UI
+    document.getElementById('workflowRoundsContainer').innerHTML = '';
+    document.getElementById('workflowFinalOutput').style.display = 'none';
+    document.getElementById('workflowReviewCard').style.display = 'none';
+    document.getElementById('workflowReportCard').style.display = 'none';
+    document.getElementById('workflowProgressArea').style.display = 'block';
+    document.getElementById('workflowInterventionHistory').innerHTML = '';
+
+    const btn = document.getElementById('workflowStartBtn');
+    const pauseBtn = document.getElementById('workflowPauseBtn');
+    const resumeBtn = document.getElementById('workflowResumeBtn');
+    const stopBtn = document.getElementById('workflowStopBtn');
+    const interventionArea = document.getElementById('workflowInterventionArea');
+    btn.disabled = true;
+    btn.style.display = 'none';
+    pauseBtn.style.display = 'flex';
+    resumeBtn.style.display = 'none';
+    stopBtn.style.display = 'flex';
+    interventionArea.style.display = '';
+    workflowState.workflowId = null;
+
+    const statusBar = document.getElementById('workflowStatusBar');
+    const statusText = document.getElementById('workflowStatusText');
+    statusBar.style.display = '';
+    statusText.textContent = '🚀 工作流启动...';
+
+    workflowState.abortController = new AbortController();
+
+    try {
+      const resp = await fetch('/api/workflow-chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          task: task,
+          master_model: masterModel,
+          summarizer_model: summarizerModel,
+          worker_models: workerModels,
+        }),
+        signal: workflowState.abortController.signal,
+      });
+
+      // 获取工作流 ID 用于停止
+      workflowState.workflowId = resp.headers.get('X-Workflow-Id') || null;
+
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let currentRound = -1;
+      let currentWorkerResults = {};
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+
+        for (const line of lines) {
+          if (!line.startsWith('data: ')) continue;
+          let d;
+          try { d = JSON.parse(line.slice(6)); } catch (e) { continue; }
+
+          const type = d.type;
+
+          if (type === 'error') {
+            showToast('❌ ' + (d.message || '工作流出错'), 'error');
+            statusText.textContent = '❌ 出错: ' + (d.message || '未知错误');
+            continue;
+          }
+
+          if (type === 'wf_phase') {
+            statusText.textContent = d.message || '';
+            if (d.phase === 'reporting') {
+              // 汇报阶段 — 显示汇报卡片
+              const reportCard = document.getElementById('workflowReportCard');
+              reportCard.style.display = '';
+              document.getElementById('workflowReportContent').innerHTML = '<div style="font-size:12px;color:var(--text-muted);">📋 汇报员正在生成总结报告<span class="wf-dot"></span><span class="wf-dot"></span><span class="wf-dot"></span></div>';
+            }
+            if (d.phase === 'generating_report') {
+              // 汇报生成中 — 更新状态
+              statusText.textContent = '📝 ' + (d.message || '汇报员正在生成报告...');
+              document.getElementById('workflowReportContent').innerHTML = '<div style="font-size:12px;color:var(--text-muted);">📋 汇报员正在生成报告<span class="wf-dot"></span><span class="wf-dot"></span><span class="wf-dot"></span></div>';
+            }
+            if (d.phase && d.phase.startsWith('round_')) {
+              const r = parseInt(d.phase.split('_')[1]) - 1;
+              currentRound = r;
+              // 动态创建轮次卡片（如果不存在）
+              if (!document.getElementById('wfRound' + r)) {
+                const roundNames = ['调研', '执行', '精修', '终审', '收尾', '优化', '复查', '交付'];
+                const card = document.createElement('div');
+                card.className = 'wf-round-card active';
+                card.id = 'wfRound' + r;
+                card.innerHTML = '<div class="wf-round-header"><span class="wf-round-icon">⚡</span> 第' + (r + 1) + '轮: ' + (roundNames[r] || '迭代') + ' <span class="wf-round-status" style="margin-left:auto;font-size:11px;color:var(--text-muted);">进行中</span></div><div class="wf-round-body" id="wfRoundBody' + r + '"></div>';
+                document.getElementById('workflowRoundsContainer').appendChild(card);
+              } else {
+                const card = document.getElementById('wfRound' + r);
+                card.classList.add('active');
+                card.classList.remove('done');
+                card.querySelector('.wf-round-icon').textContent = '⚡';
+                card.querySelector('.wf-round-status').textContent = '进行中';
+              }
+            }
+            if (d.phase === 'saving') {
+              statusText.textContent = '📝 编译最终输出...';
+            }
+            if (d.phase === 'verifying') {
+              statusText.textContent = '✅ 验证最终输出...';
+            }
+          }
+
+          if (type === 'wf_plan') {
+            if (d.analysis) {
+              const analysisEl = document.createElement('div');
+              analysisEl.style.cssText = 'padding:10px 14px;font-size:12px;color:var(--text-muted);border-bottom:1px solid var(--border);';
+              analysisEl.textContent = '📋 计划: ' + d.analysis.slice(0, 200);
+              document.getElementById('workflowRoundsContainer').prepend(analysisEl);
+            }
+          }
+
+          if (type === 'wf_round_start') {
+            const r = d.round - 1;
+            // 确保卡片存在
+            if (!document.getElementById('wfRound' + r)) {
+              const roundNames = ['调研', '执行', '精修', '终审', '收尾', '优化', '复查', '交付'];
+              const card = document.createElement('div');
+              card.className = 'wf-round-card active';
+              card.id = 'wfRound' + r;
+              card.innerHTML = '<div class="wf-round-header"><span class="wf-round-icon">⚡</span> 第' + (r + 1) + '轮: ' + (roundNames[r] || '迭代') + ' <span class="wf-round-status" style="margin-left:auto;font-size:11px;color:var(--text-muted);">进行中</span></div><div class="wf-round-body" id="wfRoundBody' + r + '"></div>';
+              document.getElementById('workflowRoundsContainer').appendChild(card);
+            }
+            const body = document.getElementById('wfRoundBody' + r);
+            if (!body) continue;
+            body.innerHTML = '';
+            if (d.tasks) {
+              d.tasks.forEach((task, i) => {
+                const wc = document.createElement('div');
+                wc.className = 'wf-worker-card';
+                wc.id = 'wfWorker' + r + '_' + i;
+                wc.innerHTML = '<div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;"><span class="wf-worker-icon" style="font-size:13px;">⏳</span><span style="font-size:12px;font-weight:600;">🤖 ' + (d.models[i] || 'Worker') + '</span><span class="wf-worker-status" style="margin-left:auto;font-size:10px;color:var(--text-muted);">等待</span></div><div style="font-size:11px;color:var(--text-muted);padding-left:20px;">' + escHtml(task.slice(0, 150)) + '</div><div class="wf-tool-log" id="wfToolLog' + r + '_' + i + '"></div>';
+                body.appendChild(wc);
+              });
+            }
+          }
+
+          if (type === 'wf_worker_thinking') {
+            // 实时推送 worker 状态（思考中/调用API/分析中）
+            const i = d.index;
+            const r = d.round - 1;
+            if (r < 0) continue;
+            const wc = document.getElementById('wfWorker' + r + '_' + i);
+            if (wc) {
+              const icon = wc.querySelector('.wf-worker-icon');
+              const status = wc.querySelector('.wf-worker-status');
+              const statusText = d.message || '';
+              wc.classList.remove('thinking', 'calling-api', 'executing-tool', 'done-worker', 'failed-worker');
+              if (d.status === 'calling_api') {
+                wc.classList.add('calling-api');
+                icon.textContent = '📡';
+                status.innerHTML = '🤔 思考<span class="wf-dot"></span><span class="wf-dot"></span><span class="wf-dot"></span>';
+                status.style.color = '#f59e0b';
+              } else if (d.status === 'analyzing') {
+                wc.classList.add('thinking');
+                icon.textContent = '💡';
+                status.innerHTML = '分析中<span class="wf-dot"></span><span class="wf-dot"></span><span class="wf-dot"></span>';
+                status.style.color = 'var(--accent)';
+              } else if (d.status === 'thinking') {
+                wc.classList.add('thinking');
+                icon.textContent = '🤔';
+                status.innerHTML = '思考中<span class="wf-dot"></span><span class="wf-dot"></span><span class="wf-dot"></span>';
+                status.style.color = 'var(--accent)';
+              } else if (d.status === 'correcting') {
+                wc.classList.add('calling-api');
+                icon.textContent = '⚠️';
+                status.textContent = '矫正中...';
+                status.style.color = '#ef4444';
+              } else {
+                wc.classList.add('thinking');
+                icon.textContent = '⏳';
+                status.innerHTML = '工作中<span class="wf-dot"></span><span class="wf-dot"></span><span class="wf-dot"></span>';
+                status.style.color = 'var(--accent)';
+              }
+              const statusBar = document.getElementById('workflowStatusText');
+              if (statusBar && statusText) {
+                statusBar.textContent = statusText;
+              }
+            }
+          }
+          
+          if (type === 'wf_worker_tool') {
+            // 实时推送工具执行状态
+            const i = d.index;
+            const r = d.round - 1;
+            if (r < 0) continue;
+            const wc = document.getElementById('wfWorker' + r + '_' + i);
+            if (wc) {
+              const icon = wc.querySelector('.wf-worker-icon');
+              const status = wc.querySelector('.wf-worker-status');
+              wc.classList.remove('thinking', 'calling-api');
+              wc.classList.add('executing-tool');
+              icon.textContent = '🔧';
+              status.textContent = '🔧 ' + (d.tool || '');
+              status.style.color = '#22c55e';
+              // 追加到工具日志
+              const log = document.getElementById('wfToolLog' + r + '_' + i);
+              if (log) {
+                const entry = document.createElement('div');
+                entry.style.cssText = 'padding:2px 0;font-size:10px;color:#22c55e;';
+                entry.textContent = '🔧 ' + (d.tool || '') + ': ' + (d.summary || '').slice(0, 60);
+                log.appendChild(entry);
+                log.scrollTop = log.scrollHeight;
+              }
+              const statusBar = document.getElementById('workflowStatusText');
+              if (statusBar && d.message) {
+                statusBar.textContent = d.message;
+              }
+            }
+          }
+          
+          if (type === 'wf_worker_done') {
+            const i = d.index;
+            const r = currentRound;
+            if (r < 0) continue;
+            const wc = document.getElementById('wfWorker' + r + '_' + i);
+            if (wc) {
+              const icon = wc.querySelector('.wf-worker-icon');
+              const status = wc.querySelector('.wf-worker-status');
+              // 清除所有动态状态class
+              wc.classList.remove('thinking', 'calling-api', 'executing-tool');
+              wc.classList.add('done-worker');
+              icon.textContent = d.tool_logs && d.tool_logs.length > 0 ? '🔧' : '✅';
+              status.textContent = '完成';
+              status.style.color = '#22c55e';
+              const resultEl = document.createElement('div');
+              resultEl.style.cssText = 'margin-top:6px;padding:8px 10px;background:var(--bg-input);border-radius:4px;font-size:11px;color:var(--text-secondary);max-height:120px;overflow-y:auto;';
+              resultEl.textContent = (d.result || '(无结果)').slice(0, 500);
+              wc.appendChild(resultEl);
+            }
+            currentWorkerResults[i] = true;
+          }
+
+          if (type === 'wf_review') {
+            if (d.review) {
+              const reviewEl = document.createElement('div');
+              reviewEl.className = 'wf-review-card';
+              reviewEl.innerHTML = '👑 <strong>领导审查:</strong> ' + escHtml(d.review.slice(0, 300));
+              if (d.status) {
+                const statusBadge = d.status === 'complete' ? '✅ 已完成' : '🔄 继续';
+                reviewEl.innerHTML += ' <span style="font-size:10px;padding:1px 6px;border-radius:3px;' + (d.status === 'complete' ? 'background:#22c55e;color:white;' : 'background:var(--accent);color:white;') + '">' + statusBadge + '</span>';
+              }
+              if (d.next_tasks && d.next_tasks.length > 0) {
+                reviewEl.innerHTML += '<div style="margin-top:6px;font-size:11px;color:var(--text-muted);">📋 下一轮任务:</div>';
+                d.next_tasks.forEach((t, i) => {
+                  reviewEl.innerHTML += '<div style="font-size:11px;padding:2px 0 2px 12px;color:var(--text-secondary);">' + (i + 1) + '. ' + escHtml(t.slice(0, 100)) + '</div>';
+                });
+              }
+              const body = document.getElementById('wfRoundBody' + currentRound);
+              if (body) body.appendChild(reviewEl);
+              // 也在审查卡片中显示
+              const reviewCard = document.getElementById('workflowReviewCard');
+              const reviewContent = document.getElementById('workflowReviewContent');
+              reviewCard.style.display = '';
+              reviewContent.innerHTML = '<div style="font-size:11px;color:var(--text-muted);margin-bottom:4px;">第' + (currentRound + 1) + '轮</div>' + escHtml(d.review.slice(0, 500));
+            }
+            // Mark round as done
+            if (currentRound >= 0) {
+              const card = document.getElementById('wfRound' + currentRound);
+              if (card) {
+                card.classList.remove('active');
+                card.classList.add('done');
+                card.querySelector('.wf-round-icon').textContent = '✅';
+                card.querySelector('.wf-round-status').textContent = '已完成';
+              }
+            }
+          }
+
+          if (type === 'wf_verify') {
+            if (d.verdict === 'verified') {
+              statusText.textContent = '✅ ' + (d.message || '验证通过！');
+              showToast('✅ 验证通过！', 'success');
+            } else {
+              statusText.textContent = '⚠️ ' + (d.message || '验证未通过');
+            }
+          }
+
+          if (type === 'wf_file_saved') {
+            if (d.file) {
+              statusText.textContent = '💾 ' + d.file;
+            }
+          }
+
+          if (type === 'wf_worker_retry') {
+            // 显示重试信息
+            const i = d.index;
+            const r = currentRound;
+            if (r < 0) continue;
+            const wc = document.getElementById('wfWorker' + r + '_' + i);
+            if (wc) {
+              const icon = wc.querySelector('.wf-worker-icon');
+              const status = wc.querySelector('.wf-worker-status');
+              wc.classList.remove('thinking', 'calling-api', 'executing-tool', 'done-worker');
+              wc.classList.add('calling-api');
+              icon.textContent = '🔄';
+              status.textContent = '🔄 重试: ' + (d.to_model || '');
+              status.style.color = '#f59e0b';
+              const retryInfo = document.createElement('div');
+              retryInfo.style.cssText = 'margin-top:4px;padding:4px 8px;background:rgba(245,158,11,0.1);border-radius:4px;font-size:10px;color:#f59e0b;';
+              retryInfo.textContent = '🔄 ' + (d.from_model || '') + ' → ' + (d.to_model || '') + ' (' + (d.reason || '').slice(0, 100) + ')';
+              wc.appendChild(retryInfo);
+            }
+          }
+
+          if (type === 'wf_worker_failed') {
+            const i = d.index;
+            const r = currentRound;
+            if (r < 0) continue;
+            const wc = document.getElementById('wfWorker' + r + '_' + i);
+            if (wc) {
+              const icon = wc.querySelector('.wf-worker-icon');
+              const status = wc.querySelector('.wf-worker-status');
+              wc.classList.remove('thinking', 'calling-api', 'executing-tool', 'done-worker');
+              wc.classList.add('failed-worker');
+              icon.textContent = '❌';
+              status.textContent = '失败';
+              status.style.color = '#ef4444';
+              const failInfo = document.createElement('div');
+              failInfo.style.cssText = 'margin-top:4px;padding:4px 8px;background:rgba(239,68,68,0.1);border-radius:4px;font-size:10px;color:#ef4444;';
+              failInfo.textContent = '❌ ' + (d.reason || '').slice(0, 150);
+              wc.appendChild(failInfo);
+            }
+          }
+
+          if (type === 'wf_model_failed') {
+            // 模型不可用提示
+            const statusText = document.getElementById('workflowStatusText');
+            if (d.message) {
+              statusText.textContent = '⚠️ ' + d.message;
+            }
+            showToast('⚠️ 模型 ' + (d.model || '') + ' 已标记为不可用，剩余可用: ' + (d.working_models || []).length, 'warning');
+          }
+
+          if (type === 'wf_report') {
+            // 显示汇报总结
+            const reportCard = document.getElementById('workflowReportCard');
+            const reportContent = document.getElementById('workflowReportContent');
+            reportCard.style.display = '';
+            if (d.report) {
+              reportContent.innerHTML = '<pre style="white-space:pre-wrap;font-size:11px;margin:0;">' + escHtml(d.report) + '</pre>';
+            }
+            if (d.file) {
+              statusText.textContent = '📝 报告已保存: ' + d.file;
+            }
+            showToast('📝 汇报总结已生成！', 'success');
+          }
+
+          if (type === 'wf_intervention') {
+            // 显示介入确认 — 已注入到AI提示
+            const history = document.getElementById('workflowInterventionHistory');
+            if (d.message) {
+              const entry = document.createElement('div');
+              entry.style.cssText = 'padding:2px 0;color:#22c55e;font-weight:600;';
+              entry.textContent = '✅ 已注入AI提示: ' + d.message;
+              history.appendChild(entry);
+              history.scrollTop = history.scrollHeight;
+            }
+            // 状态栏显示注入确认
+            const statusText = document.getElementById('workflowStatusText');
+            const phaseLabel = d.phase === 'planning' ? '👑 规划' :
+                               d.phase === 'review' ? '📋 审查' :
+                               d.phase === 'reporting' ? '📝 汇报' : '👷 执行';
+            statusText.textContent = '✅ 人类介入已生效 (' + phaseLabel + '): ' + d.message.slice(0, 60);
+            // 3秒后恢复
+            setTimeout(() => {
+              if (statusText.textContent.startsWith('✅ 人类介入已生效')) {
+                statusText.textContent = statusText.dataset.lastStatus || '▶️ 执行中';
+              }
+            }, 4000);
+          }
+
+          if (type === 'wf_stopped') {
+            statusText.textContent = '⏹️ ' + (d.message || '工作流已暂停');
+            showToast('⏹️ 工作流已暂停', 'warning');
+            if (currentRound >= 0) {
+              const card = document.getElementById('wfRound' + currentRound);
+              if (card) {
+                card.classList.remove('active');
+                card.querySelector('.wf-round-icon').textContent = '⏹️';
+                card.querySelector('.wf-round-status').textContent = '已暂停';
+                card.querySelector('.wf-round-status').style.color = '#ef4444';
+              }
+            }
+            // 恢复按钮
+            restoreWorkflowButtons();
+          }
+
+          if (type === 'wf_done') {
+            document.getElementById('workflowFinalOutput').style.display = '';
+            let html = '';
+            if (d.verified) {
+              html += '<div style="padding:8px 12px;background:rgba(34,197,94,0.1);border-radius:4px;margin-bottom:8px;font-size:13px;font-weight:600;color:#22c55e;">✅ 已验证通过</div>';
+            }
+            if (d.message) html += '<p>' + escHtml(d.message) + '</p>';
+            if (d.total_rounds) {
+              html += '<div style="font-size:11px;color:var(--text-muted);margin-bottom:6px;">🔄 共执行 ' + d.total_rounds + ' 轮</div>';
+            }
+            if (d.workspace) {
+              html += '<div class="wf-file-path">📁 ' + escHtml(d.workspace) + '</div>';
+            }
+            if (d.output_files && d.output_files.length > 0) {
+              html += '<div style="margin-top:8px;font-size:11px;color:var(--text-muted);">生成的文件:</div>';
+              html += '<div style="margin-top:4px;">';
+              d.output_files.forEach(f => {
+                const fname = f.split('/').pop().split('\\').pop();
+                html += '<div class="wf-file-path" style="font-size:10px;padding:4px 8px;margin:2px 0;">📄 ' + escHtml(fname) + ' — ' + escHtml(f) + '</div>';
+              });
+              html += '</div>';
+            }
+            document.getElementById('workflowFinalContent').innerHTML = html;
+            statusText.textContent = d.verified ? '✅ 工作流完成（已验证）！' : '✅ 工作流完成！';
+            showToast('✅ 工作流完成！文件保存在: ' + (d.workspace || ''), 'success');
+            if (currentRound >= 0) {
+              const card = document.getElementById('wfRound' + currentRound);
+              if (card) {
+                card.classList.remove('active');
+                card.classList.add('done');
+                card.querySelector('.wf-round-icon').textContent = '✅';
+                card.querySelector('.wf-round-status').textContent = '已完成';
+              }
+            }
+          }
+        }
+      }
+    } catch (e) {
+      if (e.name === 'AbortError') {
+        statusText.textContent = '⏹️ 工作流已取消';
+      } else {
+        statusText.textContent = '❌ 错误: ' + e.message;
+        showToast('❌ ' + e.message, 'error');
+      }
+    }
+
+    // Restore buttons
+    restoreWorkflowButtons();
+    workflowState.workflowId = null;
+  }
+
+  async function stopWorkflow() {
+    // 前端先停止读取
+    if (workflowState.abortController) {
+      workflowState.abortController.abort();
+    }
+    // 通知后端停止
+    if (workflowState.workflowId) {
+      try {
+        await fetch('/api/workflow-stop/' + workflowState.workflowId, { method: 'POST' });
+      } catch (e) {
+        // ignore
+      }
+    }
+    const statusText = document.getElementById('workflowStatusText');
+    statusText.textContent = '⏹️ 正在停止工作流...';
+    showToast('⏹️ 正在停止工作流...', 'warning');
+  }
+
+  async function pauseWorkflow() {
+    if (!workflowState.workflowId) return;
+    try {
+      await fetch('/api/workflow-pause/' + workflowState.workflowId, { method: 'POST' });
+      document.getElementById('workflowPauseBtn').style.display = 'none';
+      document.getElementById('workflowResumeBtn').style.display = 'flex';
+      document.getElementById('workflowStatusText').textContent = '⏸️ 已暂停';
+      showToast('⏸️ 工作流已暂停', 'warning');
+    } catch (e) { /* ignore */ }
+  }
+
+  async function resumeWorkflow() {
+    if (!workflowState.workflowId) return;
+    try {
+      await fetch('/api/workflow-resume/' + workflowState.workflowId, { method: 'POST' });
+      document.getElementById('workflowResumeBtn').style.display = 'none';
+      document.getElementById('workflowPauseBtn').style.display = 'flex';
+      document.getElementById('workflowStatusText').textContent = '▶️ 已恢复';
+      showToast('▶️ 工作流已恢复', 'success');
+    } catch (e) { /* ignore */ }
+  }
+
+  async function sendWorkflowIntervention() {
+    if (!workflowState.workflowId) return;
+    const input = document.getElementById('workflowInterventionInput');
+    const message = input.value.trim();
+    if (!message) return;
+    try {
+      await fetch('/api/workflow-intervene/' + workflowState.workflowId, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message }),
+      });
+      // 在历史中显示
+      const history = document.getElementById('workflowInterventionHistory');
+      const entry = document.createElement('div');
+      entry.style.cssText = 'padding:2px 0;color:var(--text-primary);';
+      entry.textContent = '🫵 你: ' + message;
+      history.appendChild(entry);
+      history.scrollTop = history.scrollHeight;
+      input.value = '';
+      // 状态栏显示"已发送，等待注入"
+      const statusText = document.getElementById('workflowStatusText');
+      if (!statusText.dataset.lastStatus) {
+        statusText.dataset.lastStatus = statusText.textContent;
+      }
+      statusText.textContent = '⏳ 介入已发送，等待AI处理...';
+      showToast('🫵 介入指令已发送，等待AI处理...', 'info');
+    } catch (e) { /* ignore */ }
+  }
+
+  function restoreWorkflowButtons() {
+    const btn = document.getElementById('workflowStartBtn');
+    const pauseBtn = document.getElementById('workflowPauseBtn');
+    const resumeBtn = document.getElementById('workflowResumeBtn');
+    const stopBtn = document.getElementById('workflowStopBtn');
+    const interventionArea = document.getElementById('workflowInterventionArea');
+    btn.disabled = false;
+    btn.style.display = 'flex';
+    btn.innerHTML = '🚀 开始';
+    btn.style.opacity = '1';
+    pauseBtn.style.display = 'none';
+    resumeBtn.style.display = 'none';
+    stopBtn.style.display = 'none';
+    interventionArea.style.display = 'none';
+  }
+
+  // ============================================================
+  // 工作流历史记录
+  // ============================================================
+
+  function switchWorkflowTab(tab) {
+    const newPanel = document.getElementById('workflowNewPanel');
+    const historyPanel = document.getElementById('workflowHistoryPanel');
+    const newBtn = document.getElementById('wfNewTabBtn');
+    const historyBtn = document.getElementById('wfHistoryTabBtn');
+
+    if (tab === 'new') {
+      newPanel.style.display = 'block';
+      historyPanel.style.display = 'none';
+      newBtn.style.background = 'var(--accent)';
+      newBtn.style.color = 'white';
+      newBtn.style.borderColor = 'var(--accent)';
+      historyBtn.style.background = 'var(--bg-card)';
+      historyBtn.style.color = 'var(--text-secondary)';
+      historyBtn.style.borderColor = 'var(--border)';
+    } else {
+      newPanel.style.display = 'none';
+      historyPanel.style.display = 'block';
+      historyBtn.style.background = 'var(--accent)';
+      historyBtn.style.color = 'white';
+      historyBtn.style.borderColor = 'var(--accent)';
+      newBtn.style.background = 'var(--bg-card)';
+      newBtn.style.color = 'var(--text-secondary)';
+      newBtn.style.borderColor = 'var(--border)';
+      loadWorkflowHistory();
+    }
+  }
+
+  async function loadWorkflowHistory() {
+    const list = document.getElementById('workflowHistoryList');
+    list.innerHTML = '<div style="padding:20px;text-align:center;color:var(--text-muted);font-size:13px;">加载中...</div>';
+
+    try {
+      const resp = await fetch('/api/workflow-history');
+      const entries = await resp.json();
+
+      if (!entries || entries.length === 0) {
+        list.innerHTML = '<div style="padding:40px;text-align:center;color:var(--text-muted);"><div style="font-size:32px;margin-bottom:12px;">📜</div><div style="font-size:14px;">暂无工作流历史记录</div><div style="font-size:11px;margin-top:6px;">运行一个工作流后，记录将在这里显示</div></div>';
+        return;
+      }
+
+      let html = '';
+      entries.forEach(e => {
+        const models = (e.worker_models || []).join(', ');
+        const date = new Date(e.timestamp).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+        html += '<div class="wf-history-item" onclick="showWorkflowHistoryDetail(\'' + e.id + '\')">';
+        html += '<div class="task">' + escHtml(e.task || '(无标题)') + '</div>';
+        html += '<div class="meta">';
+        html += '<span>🕐 ' + date + '</span>';
+        html += '<span>🧠 ' + escHtml(e.master_model || '?') + '</span>';
+        html += '<span>🔄 ' + (e.round_count || '?') + ' 轮</span>';
+        html += '<span>📄 ' + (e.output_count || 0) + ' 个文件</span>';
+        if (e.verified) {
+          html += '<span style="color:#22c55e;">✅ 已验证</span>';
+        }
+        html += '</div>';
+        html += '<div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap;">';
+        (e.worker_models || []).slice(0, 3).forEach(m => {
+          html += '<span style="font-size:10px;padding:1px 6px;background:var(--bg-input);border-radius:3px;color:var(--text-muted);">' + escHtml(m) + '</span>';
+        });
+        if ((e.worker_models || []).length > 3) {
+          html += '<span style="font-size:10px;padding:1px 6px;color:var(--text-muted);">+...</span>';
+        }
+        html += '</div>';
+        html += '<div style="margin-top:6px;display:flex;gap:6px;">';
+        if (e.workspace) {
+          html += '<span style="font-size:10px;color:var(--text-muted);">📁 ' + escHtml(e.workspace) + '</span>';
+        }
+        html += '<button onclick="event.stopPropagation();deleteWorkflowHistory(\'' + e.id + '\')" style="margin-left:auto;padding:2px 8px;border:1px solid #ef4444;border-radius:3px;background:transparent;color:#ef4444;font-size:10px;cursor:pointer;">删除</button>';
+        html += '</div>';
+        html += '</div>';
+      });
+      list.innerHTML = html;
+    } catch (e) {
+      list.innerHTML = '<div style="padding:20px;text-align:center;color:#ef4444;font-size:13px;">❌ 加载失败: ' + escHtml(e.message) + '</div>';
+    }
+  }
+
+  async function showWorkflowHistoryDetail(id) {
+    const detail = document.getElementById('workflowHistoryDetail');
+    const content = document.getElementById('wfHistoryDetailContent');
+    const title = document.getElementById('wfHistoryDetailTitle');
+    detail.style.display = '';
+    content.innerHTML = '<div style="padding:20px;text-align:center;color:var(--text-muted);">加载中...</div>';
+
+    try {
+      const resp = await fetch('/api/workflow-history/' + id);
+      const record = await resp.json();
+
+      title.textContent = '📄 ' + (record.task || '').slice(0, 60);
+      let html = '';
+
+      // 基本信息
+      html += '<div style="margin-bottom:12px;padding:10px 14px;background:var(--bg-input);border-radius:var(--radius-sm);">';
+      html += '<div style="font-size:13px;font-weight:600;margin-bottom:4px;">📋 任务</div>';
+      html += '<div style="font-size:12px;color:var(--text-secondary);">' + escHtml(record.task || '(无)') + '</div>';
+      html += '<div style="margin-top:6px;display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--text-muted);">';
+      html += '<span>🧠 主大脑: ' + escHtml(record.master_model || '?') + '</span>';
+      html += '<span>🤖 专家: ' + escHtml((record.worker_models || []).join(', ')) + '</span>';
+      html += '<span>🔄 ' + (record.rounds ? record.rounds.length : '?') + ' 轮</span>';
+      if (record.is_verified) {
+        html += '<span style="color:#22c55e;">✅ 已验证通过</span>';
+      }
+      html += '<span>🕐 ' + (record.timestamp ? new Date(record.timestamp).toLocaleString('zh-CN') : '?') + '</span>';
+      html += '</div>';
+      if (record.workspace) {
+        html += '<div class="wf-file-path" style="margin-top:6px;font-size:11px;">📁 ' + escHtml(record.workspace) + '</div>';
+      }
+      html += '</div>';
+
+      // 计划
+      if (record.plan && record.plan.analysis) {
+        html += '<div class="section-title">📋 主大脑计划</div>';
+        html += '<div style="font-size:12px;color:var(--text-secondary);padding:4px 0;">' + escHtml(record.plan.analysis.slice(0, 500)) + '</div>';
+      }
+
+      // 各轮次
+      if (record.rounds && record.rounds.length > 0) {
+        record.rounds.forEach((r, ri) => {
+          html += '<div class="section-title">⚡ 第' + (ri + 1) + '轮: ' + escHtml(r.name || '执行') + '</div>';
+
+          // 审查意见
+          if (record.reviews && record.reviews[ri]) {
+            const rev = record.reviews[ri];
+            if (rev.review) {
+              html += '<div style="padding:8px 10px;margin:4px 0;background:rgba(99,102,241,0.06);border-radius:4px;font-size:12px;">🧠 <strong>审查:</strong> ' + escHtml(rev.review.slice(0, 300)) + '</div>';
+            }
+          }
+
+          // Workers
+          if (r.workers && r.workers.length > 0) {
+            r.workers.forEach(w => {
+              html += '<div style="margin:6px 0 4px;font-size:12px;font-weight:600;color:var(--text-primary);">🤖 ' + escHtml(w.model || 'Worker ' + (w.index + 1)) + '</div>';
+
+              // 工具日志
+              if (w.tool_logs && w.tool_logs.length > 0) {
+                w.tool_logs.forEach(log => {
+                  const icons = { web_search: '🔍', file_write: '📝', file_read: '📖', file_list: '📂', command_run: '💻' };
+                  const icon = icons[log.tool] || '🔧';
+                  html += '<div class="wf-tool-log">' + icon + ' <span style="font-size:11px;">' + escHtml((log.summary || '').slice(0, 60)) + '</span>';
+                  html += ' <span style="color:var(--text-muted);">→ ' + escHtml((log.result || '').slice(0, 80)) + '</span></div>';
+                });
+              }
+
+              // 结果
+              if (w.result) {
+                html += '<div class="worker-result">' + escHtml(w.result.slice(0, 1000)) + '</div>';
+              }
+            });
+          }
+        });
+      }
+
+      // 输出文件
+      if (record.output_files && record.output_files.length > 0) {
+        html += '<div class="section-title">📁 生成文件 (' + record.output_files.length + ' 个)</div>';
+        record.output_files.forEach(f => {
+          const fname = f.split('/').pop().split('\\').pop();
+          html += '<div class="wf-file-path" style="font-size:10px;padding:4px 8px;margin:2px 0;">📄 ' + escHtml(fname) + ' — <span style="color:var(--text-muted);">' + escHtml(f) + '</span></div>';
+        });
+      }
+
+      content.innerHTML = html;
+    } catch (e) {
+      content.innerHTML = '<div style="padding:20px;text-align:center;color:#ef4444;font-size:13px;">❌ 加载失败: ' + escHtml(e.message) + '</div>';
+    }
+  }
+
+  function closeWorkflowHistoryDetail() {
+    document.getElementById('workflowHistoryDetail').style.display = 'none';
+  }
+
+  async function deleteWorkflowHistory(id) {
+    if (!confirm('确定删除这条记录？')) return;
+    try {
+      const resp = await fetch('/api/workflow-history/' + id, { method: 'DELETE' });
+      const result = await resp.json();
+      if (result.success) {
+        showToast('已删除', 'success');
+        loadWorkflowHistory();
+        closeWorkflowHistoryDetail();
+      } else {
+        showToast('删除失败: ' + (result.error || ''), 'error');
+      }
+    } catch (e) {
+      showToast('删除失败: ' + e.message, 'error');
+    }
+  }
+
+  async function clearWorkflowHistory() {
+    try {
+      const resp = await fetch('/api/workflow-history/clear', { method: 'DELETE' });
+      const result = await resp.json();
+      if (result.success) {
+        showToast('已清空所有历史记录', 'success');
+        loadWorkflowHistory();
+        closeWorkflowHistoryDetail();
+      } else {
+        showToast('清空失败: ' + (result.error || ''), 'error');
+      }
+    } catch (e) {
+      showToast('清空失败: ' + e.message, 'error');
+    }
+  }
+
+  init();
+</script>
+</body>
+</html>

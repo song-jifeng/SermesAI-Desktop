@@ -1,0 +1,55 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.egg-info/
+*.egg
+dist/
+build/
+*.spec
+
+# PyInstaller 打包输出
+*.exe
+*.manifest
+_internal/
+
+# 配置（含 API Key，不应提交）
+.weelink_config.json
+.weelink/
+config.json
+.env
+
+# 运行时生成的文件
+generated_images/
+generated_voices/
+static/uploads/
+image_history/
+notes/
+*.log
+*.tmp
+output/
+memory/
+
+# 备份文件
+*.backup*
+*.bak
+
+# 环境
+.venv/
+venv/
+env/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# 系统
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 操作系统缓存
+$RECYCLE.BIN/

@@ -1,0 +1,14 @@
+{
+  "_说明": "复制此文件为 .weelink_config.json 并填入你的 API Key",
+  "api_key": "",
+  "base_url": "https://api.weelinking.com/v1",
+  "image_api_key": "",
+  "claude_api_key": "",
+  "deepseek_api_key": "",
+  "qwen_api_key": "",
+  "model": "gpt-5.6-sol",
+  "temperature": 0.7,
+  "max_tokens": 4096,
+  "port": 7879,
+  "theme": "dark"
+}
